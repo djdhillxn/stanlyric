@@ -3,6 +3,11 @@ __pycache__/
 *.py[cod]
 *.class
 .jupyter-runtime/
+.cache/
 .tools/
+data/processed/cohere_embeddings/
+outputs/cohere_api_smoke_test/
+outputs/embedding_communities/
+outputs/embedding_communities_smoke/
 outputs/openie_graph_full/
 outputs/openie_graph_full_partial_v1/

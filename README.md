@@ -28,6 +28,17 @@ portfolio site.
 - Builds a shared sparse TF-IDF representation for downstream NLP.
 - Selects and fits an interpretable NMF topic model using coherence, diversity,
   stability, reconstruction error, and manual inspection.
+- Builds resumable Cohere Embed v4 dense song embeddings for clustering,
+  semantic exploration, and recommendation experiments.
+- Builds sparse embedding kNN graphs and weighted Leiden song communities.
+- Projects the full embedding corpus with reproducible 3D UMAP, evaluates it
+  against a PCA baseline, and exports a compact Three.js portfolio atlas.
+- Explains embedding communities with binary-incidence c-TF-IDF, contrastive
+  prevalence, graph boundaries, embedding cohesion, artist diversity, and a
+  bridge to the existing 40-topic NMF model.
+- Builds a strict CPM Leiden hierarchy of broad Regions, middle Communities,
+  and adaptively refined Neighborhoods using multiseed stability and semantic
+  stopping rules.
 - Extracts subject-relation-object triples with Stanford OpenIE and builds
   heterogeneous artist-song-phrase narrative graphs.
 - Exports a static JSON index that runs entirely in the browser.
@@ -44,6 +55,7 @@ stanlyric/
 |   |-- processed/
 |   |   |-- corpus.parquet
 |   |   |-- stanlyric_bm25.pkl
+|   |   |-- cohere_embeddings/          # generated dense embeddings, Git-ignored
 |   |   |-- stanlyric_web_index_without_lyrics.json
 |   |   `-- stanlyric_web_index_with_lyrics.json
 |   `-- sample_lyrics.csv           # tiny smoke-test corpus
@@ -52,13 +64,17 @@ stanlyric/
 |   |-- 02_nmf_topic_modeling.ipynb
 |   |-- 03_nmf_topic_exploration.ipynb
 |   |-- 04_openie_narrative_graph.ipynb
-|   `-- 05_full_openie_colab.ipynb
+|   |-- 05_full_openie_colab.ipynb
+|   |-- 06_cohere_song_embeddings.ipynb
+|   `-- 07_embedding_leiden_communities.ipynb
 |-- java/
 |   `-- StanLyricOpenIE.java         # small CoreNLP API bridge
 |-- outputs/
 |   |-- evaluation/                 # retrieval evaluation tables and plots
 |   |-- topic_modeling/             # NMF models, metrics, topics, and profiles
 |   |-- topic_analysis/             # topic, song, and artist exploration tables
+|   |-- embedding_communities/      # Leiden, atlas, and interpretation artifacts
+|   |-- hierarchical_communities/   # CPM sweeps, hierarchy, and explanations
 |   `-- openie_graph/               # triples and graph interchange artifacts
 |-- scripts/
 |   |-- discover_hf_files.py
@@ -68,6 +84,11 @@ stanlyric/
 |   |-- search.py
 |   |-- evaluate.py
 |   |-- train_nmf_topics.py
+|   |-- embed_songs_cohere.py
+|   |-- build_embedding_communities.py
+|   |-- build_embedding_atlas.py
+|   |-- analyze_embedding_communities.py
+|   |-- build_hierarchical_communities.py
 |   |-- setup_stanford_openie.py
 |   |-- build_narrative_graph.py
 |   `-- export_stanlyric_web.py
@@ -78,6 +99,11 @@ stanlyric/
 |   |-- hf_download.py
 |   |-- search.py
 |   |-- text.py
+|   |-- cohere_embeddings.py
+|   |-- embedding_communities.py
+|   |-- embedding_atlas.py
+|   |-- community_interpretability.py
+|   |-- hierarchical_communities.py
 |   |-- openie_graph.py
 |   |-- topic_analysis.py
 |   |-- topic_modeling.py
@@ -215,6 +241,11 @@ experiments:
   then builds a reusable lyric narrative graph with full evidence provenance.
 - `05_full_openie_colab.ipynb` runs the resumable full-corpus extraction and
   disk-backed graph assembly on Google Colab with Drive checkpoints and logs.
+- `06_cohere_song_embeddings.ipynb` estimates and runs resumable Cohere Embed v4
+  song embeddings for dense clustering and semantic analysis.
+- `07_embedding_leiden_communities.ipynb` builds the embedding graph and 3D atlas,
+  explains communities, and constructs the full Region → Community → Neighborhood
+  hierarchy through imported functions.
 
 Search results include:
 
@@ -287,6 +318,247 @@ The analysis includes:
 The compact tables are saved under `outputs/topic_analysis/`. A typical song is
 thematically mixed: the median dominant component represents about 25% of topic
 mass, while the median top-three components represent about 56%.
+
+## Cohere Song Embeddings
+
+`scripts.embed_songs_cohere` builds dense embeddings for the cleaned corpus using
+Cohere's [Embed API](https://docs.cohere.com/v2/reference/embed). The default is
+`embed-v4.0` with `input_type=clustering`, which Cohere documents for
+unsupervised grouping tasks. The runner uses a batch size of 96, the API's
+per-request text-input maximum, and throttles to 1,900 inputs per minute by
+default, just below Cohere's documented 2,000 inputs/minute Embed limit. Cohere
+currently documents trial keys as limited to 1,000 API calls per month; the
+36,545-song corpus needs about 381 batched calls before retries. Cohere's
+[rate-limit documentation](https://docs.cohere.com/docs/rate-limits) and
+dashboard remain the source of truth for your key.
+
+Install dependencies, then set a key without committing it:
+
+```bash
+python -m pip install -r requirements.txt
+export COHERE_API_KEY="your_key_here"
+```
+
+Estimate the run without calling the API:
+
+```bash
+python -m scripts.embed_songs_cohere --dry-run
+```
+
+Run or resume the full cleaned corpus:
+
+```bash
+python -u -m scripts.embed_songs_cohere \
+  --corpus data/processed/corpus.parquet \
+  --output-dir data/processed/cohere_embeddings \
+  --model embed-v4.0 \
+  --input-type clustering \
+  --output-dimension 1024 \
+  --batch-size 96 \
+  --inputs-per-minute 1900 \
+  --checkpoint-batches 10
+```
+
+For Cohere trial keys, long lyric batches can hit token-per-minute limits before
+request-count limits. Resume with a smaller batch and an approximate token budget:
+
+```bash
+python -u -m scripts.embed_songs_cohere \
+  --corpus data/processed/corpus.parquet \
+  --output-dir data/processed/cohere_embeddings \
+  --model embed-v4.0 \
+  --input-type clustering \
+  --output-dimension 1024 \
+  --batch-size 32 \
+  --inputs-per-minute 600 \
+  --tokens-per-minute 80000 \
+  --checkpoint-batches 10 \
+  --max-retries 10 \
+  --retry-max-seconds 180
+```
+
+The same command resumes from completed checkpoint parts after an interruption.
+Every checkpoint writes compressed part embeddings and doc metadata under
+`data/processed/cohere_embeddings/`, plus request timing and retry logs. When the
+run finishes, it assembles:
+
+- `song_embeddings_float32.npy`: memory-mappable dense matrix;
+- `song_embedding_index.parquet`: row-aligned song metadata;
+- `manifest.json`: model, corpus fingerprint, text settings, parts, and final paths;
+- `logs/request_log.jsonl`: request completions, retries, and failures.
+
+If parts already exist and only the final matrix needs rebuilding:
+
+```bash
+python -m scripts.embed_songs_cohere \
+  --output-dir data/processed/cohere_embeddings \
+  --assemble-only
+```
+
+Use `notebooks/06_cohere_song_embeddings.ipynb` as the notebook control panel for
+dry-run sizing, API-key setup, extraction, and artifact inspection. The generated
+embedding directory is ignored by Git because it is API-derived and large.
+
+## Embedding Communities
+
+After the Cohere run finishes, `scripts.build_embedding_communities` turns the
+dense song matrix into an interpretable graph workflow:
+
+1. load `song_embeddings_float32.npy` and `song_embedding_index.parquet`;
+2. L2-normalize embeddings and build a sparse k-nearest-neighbor graph;
+3. weight edges by cosine similarity;
+4. symmetrize with mutual kNN by default for cleaner neighborhoods;
+5. run weighted Leiden community detection;
+6. save song assignments, community summaries, and a smaller community graph.
+
+Install the graph dependencies through the normal requirements file:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Run the default local analysis:
+
+```bash
+python -u -m scripts.build_embedding_communities \
+  --embedding-dir data/processed/cohere_embeddings \
+  --output-dir outputs/embedding_communities \
+  --neighbors 30 \
+  --symmetrize mutual \
+  --resolution 1.0 \
+  --seed 42
+```
+
+If mutual kNN is too sparse, rerun with `--symmetrize union` or increase
+`--neighbors`. If communities are too broad, increase `--resolution`; if they are
+too fragmented, lower it.
+
+Artifacts under `outputs/embedding_communities/` include:
+
+- `embedding_knn_edges.parquet`: weighted song-song edge list;
+- `leiden_song_communities.parquet`: one community assignment per song;
+- `leiden_community_summary.csv`: sizes, internal density, top artists, and
+  representative songs;
+- `leiden_community_edges.parquet`: aggregated community-community graph edges;
+- `leiden_community_graph.graphml`: compact graph for Gephi or browser prototypes;
+- `leiden_embedding_community_config.json`: reproducible settings and metrics.
+
+Use `notebooks/07_embedding_leiden_communities.ipynb` for a direct, function-based
+full-corpus workflow. It fits reproducible 3D UMAP and PCA projections, measures
+trustworthiness and neighbor overlap, runs Leiden over UMAP's weighted
+high-dimensional neighborhood graph, and exports the static browser atlas.
+
+Run the same pipeline without the notebook:
+
+```bash
+python -u -m scripts.build_embedding_atlas \
+  --embedding-dir data/processed/cohere_embeddings \
+  --output-dir outputs/embedding_communities \
+  --neighbors 30 \
+  --min-dist 0.12 \
+  --resolution 1.0 \
+  --seed 42
+```
+
+The original 36,545-song baseline contains 50 RBConfiguration Leiden communities
+with modularity 0.5691. It remains available for comparison rather than serving
+as the hierarchy's required middle layer. The 3D UMAP projection has sampled
+trustworthiness 0.7534 and top-15
+neighbor overlap 0.1291. The three-component PCA baseline retains 6.09% of linear
+variance and has neighbor overlap 0.0484. UMAP does not define PCA-style
+explained variance because it is a nonlinear projection.
+
+Additional atlas artifacts include:
+
+- `embedding_projection_3d.parquet`: song metadata, UMAP coordinates, and
+  community assignments;
+- `embedding_projection_diagnostics.json`: UMAP fidelity and PCA baseline metrics;
+- `stanlyric_embedding_atlas.json`: 4.25 MiB quantized browser payload containing
+  song identity, community membership, and six semantic neighbors per song.
+
+### Community interpretation
+
+The embedding coordinates explain where songs sit, but not why a Leiden
+community hangs together. `scripts.analyze_embedding_communities` adds several
+complementary explanations without treating the dense embedding dimensions as
+literal words:
+
+- binary song-incidence c-TF-IDF and distinctive unigrams/bigrams, with prevalence,
+  lift, and smoothed log-odds against the complete corpus;
+- representative songs nearest each centroid in the original 1,024-dimensional
+  cosine space;
+- embedding cohesion and a stratified cosine silhouette estimate;
+- weighted internal edge strength, conductance, and boundary songs that connect
+  several communities;
+- artist diversity, normalized entropy, effective artist count, and dominant
+  artist share;
+- a bridge to the saved 40-topic NMF model through each community's average topic
+  mixture and topic lift over the corpus baseline.
+
+Each lyric term counts at most once per song, and repeated-token phrases are
+excluded from labels, so repeated choruses do not dominate the explanation.
+Display terms are ranked by c-TF-IDF multiplied by
+`log1p(prevalence_lift - 1)` for terms with positive lift and log-odds; the raw
+component scores remain in the saved table.
+
+Run the interpretation layer independently after the Leiden and NMF artifacts
+exist:
+
+```bash
+python -u -m scripts.analyze_embedding_communities
+```
+
+Complete tables are written under
+`outputs/embedding_communities/interpretability/`. The compact
+`stanlyric_community_insights.json` contains selected metrics, terms, NMF bridges,
+representatives, and boundary songs for the static portfolio, but no lyrics or
+dense embedding vectors. Notebook 07 runs the same imported functions directly
+and provides a cell for inspecting any community by rank.
+
+The current cosine silhouette estimate is slightly negative globally, while
+Leiden modularity is positive. That combination is useful rather than
+contradictory: the weighted graph has community structure, but many lyric
+neighborhoods overlap in the original embedding space and should not be described
+as clean spherical clusters.
+
+### Hierarchical communities
+
+`scripts.build_hierarchical_communities` replaces an arbitrary fixed community
+count with a strict three-level interpretation:
+
+- **Regions** aggregate middle communities into stable broad semantic areas;
+- **Communities** are selected from a multiseed CPM resolution sweep;
+- **Neighborhoods** refine only suitable Communities and never cross a parent
+  boundary.
+
+The middle sweep records adjusted Rand index (ARI), normalized variation of
+information (NVI), adjacent-resolution agreement, balance, and fragmentation.
+The lowest-resolution candidate within a small tolerance of the best eligible
+score is selected, which favors a simpler stable partition without demanding a
+particular count. Regions are found on the weighted quotient graph of those
+Communities. A proposed Neighborhood split is accepted only when all children
+meet the size floor and the split passes seed stability, internal-edge retention,
+embedding-cohesion gain, and NMF-topic-separation gates.
+
+Run the full experiment from the repository root:
+
+```bash
+python -u -m scripts.build_hierarchical_communities
+```
+
+The current run selects **20 Regions → 139 Communities → 175 Neighborhoods**.
+Twenty-eight Communities pass the adaptive split rules; the other 111 become
+terminal Neighborhoods unchanged. Region seed agreement is ARI 0.9899. Middle
+agreement is more ambiguous at ARI 0.5378, so song-level assignment stability is
+saved explicitly instead of presenting every middle boundary as certain.
+
+`outputs/hierarchical_communities/` contains every candidate run and membership,
+the adaptive Leiden resolution profile, selected hierarchy tables, split
+diagnostics, GraphML, level-specific c-TF-IDF/NMF/representative/boundary
+explanations, and `hierarchy_summary.json`. The compact
+`stanlyric_hierarchy.json` is about 2.35 MiB and contains no lyrics or dense
+vectors; it is reserved for the later portfolio integration. The original
+50-community artifacts under `outputs/embedding_communities/` are left untouched.
 
 ## OpenIE Narrative Graph
 
@@ -518,8 +790,8 @@ publishing generated artifacts.
 ## Planned Improvements
 
 - Character n-gram TF-IDF for typo-heavy or misremembered fragments.
-- Dense sentence-transformer retrieval using available embeddings.
 - LSA cosine similarity for explainable content-based song recommendations.
+- Interactive navigation across hierarchical embedding communities.
 - Topic labels, artist-level profiles, and compact browser topic badges.
 - Interactive filtering and visualization of OpenIE narrative subgraphs.
 - BM25 and dense hybrid reranking.
