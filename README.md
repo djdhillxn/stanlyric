@@ -39,6 +39,9 @@ portfolio site.
 - Builds a strict CPM Leiden hierarchy of broad Regions, middle Communities,
   and adaptively refined Neighborhoods using multiseed stability and semantic
   stopping rules.
+- Builds evidence packets and optional LLM-generated titles/descriptions for
+  every hierarchy node from terms, artists, representative songs, graph metrics,
+  and NMF bridges.
 - Extracts subject-relation-object triples with Stanford OpenIE and builds
   heterogeneous artist-song-phrase narrative graphs.
 - Exports a static JSON index that runs entirely in the browser.
@@ -50,6 +53,8 @@ portfolio site.
 stanlyric/
 |-- assets/
 |   `-- json/stanlyric/             # portfolio-ready web index copies
+|-- apps/
+|   `-- openie_explorer/            # local-only narrative graph browser app
 |-- data/
 |   |-- raw/                        # downloaded source data
 |   |-- processed/
@@ -66,7 +71,8 @@ stanlyric/
 |   |-- 04_openie_narrative_graph.ipynb
 |   |-- 05_full_openie_colab.ipynb
 |   |-- 06_cohere_song_embeddings.ipynb
-|   `-- 07_embedding_leiden_communities.ipynb
+|   |-- 07_embedding_leiden_communities.ipynb
+|   `-- 08_openie_graph_explorer.ipynb
 |-- java/
 |   `-- StanLyricOpenIE.java         # small CoreNLP API bridge
 |-- outputs/
@@ -75,7 +81,8 @@ stanlyric/
 |   |-- topic_analysis/             # topic, song, and artist exploration tables
 |   |-- embedding_communities/      # Leiden, atlas, and interpretation artifacts
 |   |-- hierarchical_communities/   # CPM sweeps, hierarchy, and explanations
-|   `-- openie_graph/               # triples and graph interchange artifacts
+|   |-- openie_graph/               # triples and graph interchange artifacts
+|   `-- openie_explorer_index/      # optional local search summaries, Git-ignored
 |-- scripts/
 |   |-- discover_hf_files.py
 |   |-- download_data.py
@@ -89,8 +96,13 @@ stanlyric/
 |   |-- build_embedding_atlas.py
 |   |-- analyze_embedding_communities.py
 |   |-- build_hierarchical_communities.py
+|   |-- label_hierarchy_nodes.py
+|   |-- export_hierarchy_labels.py
 |   |-- setup_stanford_openie.py
 |   |-- build_narrative_graph.py
+|   |-- build_full_narrative_graph.py
+|   |-- build_openie_explorer_index.py
+|   |-- serve_openie_explorer.py
 |   `-- export_stanlyric_web.py
 |-- src/
 |   |-- bm25.py
@@ -105,6 +117,7 @@ stanlyric/
 |   |-- community_interpretability.py
 |   |-- hierarchical_communities.py
 |   |-- openie_graph.py
+|   |-- openie_explorer.py
 |   |-- topic_analysis.py
 |   |-- topic_modeling.py
 |   `-- visualization.py
@@ -245,7 +258,11 @@ experiments:
   song embeddings for dense clustering and semantic analysis.
 - `07_embedding_leiden_communities.ipynb` builds the embedding graph and 3D atlas,
   explains communities, and constructs the full Region → Community → Neighborhood
-  hierarchy through imported functions.
+  hierarchy through imported functions. Its final section builds evidence packets
+  and optional OpenAI prompts for hierarchy titles and descriptions.
+- `08_openie_graph_explorer.ipynb` audits the full OpenIE Colab artifacts,
+  previews song/entity/relation graph slices, and can launch the local Flask
+  explorer through direct imports.
 
 Search results include:
 
@@ -560,6 +577,48 @@ explanations, and `hierarchy_summary.json`. The compact
 vectors; it is reserved for the later portfolio integration. The original
 50-community artifacts under `outputs/embedding_communities/` are left untouched.
 
+### Hierarchy labels and descriptions
+
+`scripts.label_hierarchy_nodes` turns the saved hierarchy explanations into
+auditable evidence packets for LLM-assisted copywriting. The default mode is dry:
+it writes node evidence and prompt previews without calling any API.
+
+```bash
+python -m scripts.label_hierarchy_nodes --preview-prompts 5
+```
+
+When ready, set an OpenAI key in the environment and generate labels top-down.
+The run resumes from accepted JSONL records if interrupted.
+
+```bash
+export OPENAI_API_KEY="your_key_here"
+export OPENAI_MODEL="your_preferred_model"
+
+python -u -m scripts.label_hierarchy_nodes \
+  --generate \
+  --batch-size 1
+```
+
+The output under `outputs/hierarchical_communities/labeling/` includes
+`node_evidence.jsonl`, prompt previews, raw responses,
+`hierarchy_node_descriptions.jsonl`, a Parquet table, and a JSON payload. The
+prompting layer uses derived evidence rather than full lyrics by default. The
+OpenAI wrapper automatically maps the CLI's `--max-tokens` budget to
+`max_completion_tokens` for GPT-5/o-series chat models and falls back for older
+models when needed.
+
+Merge the generated titles and descriptions into the compact hierarchy payload
+for the portfolio:
+
+```bash
+python -m scripts.export_hierarchy_labels
+```
+
+This writes
+`outputs/hierarchical_communities/labeling/stanlyric_hierarchy_labeled.json`,
+where `node.label` is the generated title and the original slash-joined term
+label remains available as `node.term_label`.
+
 ## OpenIE Narrative Graph
 
 This workflow uses
@@ -612,6 +671,35 @@ edge NetworkX graph into memory. Raw triples, accepted triples, and lyric
 sentences remain available as partitioned Parquet datasets in the same directory.
 GraphML and browser JSON remain appropriate for selected song or neighborhood
 subgraphs rather than the entire corpus.
+
+### Local OpenIE Explorer
+
+The full OpenIE graph is intentionally local-only. After bringing the Colab
+artifacts back under `stanlyric_colab/outputs/openie_graph_full/`, launch a
+browser explorer that queries bounded graph slices from SQLite:
+
+```bash
+python -m scripts.stanlyric serve-openie-explorer \
+  --graph-dir stanlyric_colab/outputs/openie_graph_full
+```
+
+Open `http://127.0.0.1:7861` to inspect extraction health, search songs,
+entities, and relation phrases, and visualize song/entity/relation ego graphs
+with evidence provenance. The app does not publish lyrics or graph data to the
+portfolio; the large SQLite and Parquet files stay on disk.
+
+For faster search and overview panels, build optional local summary tables:
+
+```bash
+python -m scripts.stanlyric build-openie-explorer-index \
+  --graph-dir stanlyric_colab/outputs/openie_graph_full \
+  --overwrite
+```
+
+The index is written under `outputs/openie_explorer_index/`, which is ignored by
+Git. Notebook `08_openie_graph_explorer.ipynb` provides the same audit workflow
+through direct imports and can launch the Flask app without subprocess command
+construction.
 
 ### Google Colab Full Run
 
