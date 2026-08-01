@@ -1,38 +1,48 @@
 """IR evaluation utilities for lyric fragment search."""
 
-from __future__ import annotations
 
 import random
-from dataclasses import dataclass
-from typing import Iterable, Sequence
 
 import numpy as np
 import pandas as pd
 from tqdm.auto import tqdm
 
+from src.records import SimpleRecord
 from src.search import StanLyricSearchEngine
 from src.text import tokenize
 
 
-@dataclass
-class EvalConfig:
-    n_queries: int = 200
-    min_query_tokens: int = 5
-    max_query_tokens: int = 18
-    random_state: int = 42
-    top_k: int = 10
+class EvalConfig(SimpleRecord):
+    _fields = (
+        "n_queries",
+        "min_query_tokens",
+        "max_query_tokens",
+        "random_state",
+        "top_k",
+    )
+    _defaults = {
+        "n_queries": 200,
+        "min_query_tokens": 5,
+        "max_query_tokens": 18,
+        "random_state": 42,
+        "top_k": 10,
+    }
 
 
-def hit_at_k(ranks: Sequence[int | None], k: int) -> float:
-    return float(np.mean([rank is not None and rank <= k for rank in ranks])) if ranks else 0.0
+def hit_at_k(ranks, k):
+    return (
+        float(np.mean([rank is not None and rank <= k for rank in ranks]))
+        if ranks
+        else 0.0
+    )
 
 
-def mrr_at_k(ranks: Sequence[int | None], k: int) -> float:
+def mrr_at_k(ranks, k):
     vals = [1.0 / rank if rank is not None and rank <= k else 0.0 for rank in ranks]
     return float(np.mean(vals)) if vals else 0.0
 
 
-def ndcg_at_k(ranks: Sequence[int | None], k: int) -> float:
+def ndcg_at_k(ranks, k):
     """Mean NDCG@k for one known relevant document per query."""
     vals = []
     for rank in ranks:
@@ -43,17 +53,17 @@ def ndcg_at_k(ranks: Sequence[int | None], k: int) -> float:
     return float(np.mean(vals)) if vals else 0.0
 
 
-def recall_at_k(ranks: Sequence[int | None], k: int) -> float:
+def recall_at_k(ranks, k):
     # With exactly one target document per query, recall@k equals hit@k.
     return hit_at_k(ranks, k)
 
 
 def make_lyric_fragment(
-    lyrics: str,
-    min_query_tokens: int = 5,
-    max_query_tokens: int = 18,
-    rng: random.Random | None = None,
-) -> str | None:
+    lyrics,
+    min_query_tokens=5,
+    max_query_tokens=18,
+    rng=None,
+):
     """Sample a contiguous lyric fragment from one song."""
     rng = rng or random.Random()
     tokens = tokenize(lyrics)
@@ -64,7 +74,7 @@ def make_lyric_fragment(
     return " ".join(tokens[start : start + span_len])
 
 
-def make_eval_queries(corpus: pd.DataFrame, config: EvalConfig | None = None) -> pd.DataFrame:
+def make_eval_queries(corpus, config=None):
     """Create a synthetic benchmark by sampling lyric fragments from known songs.
 
     This gives an automatic sanity-check benchmark for retrieval. Later, you can add
@@ -73,7 +83,11 @@ def make_eval_queries(corpus: pd.DataFrame, config: EvalConfig | None = None) ->
     """
     config = config or EvalConfig()
     rng = random.Random(config.random_state)
-    eligible = corpus[corpus["lyrics"].fillna("").map(lambda x: len(tokenize(x)) >= config.min_query_tokens)]
+    eligible = corpus[
+        corpus["lyrics"]
+        .fillna("")
+        .map(lambda x: len(tokenize(x)) >= config.min_query_tokens)
+    ]
     if eligible.empty:
         raise ValueError("No songs have enough lyric tokens for evaluation queries")
     sample_size = min(config.n_queries, len(eligible))
@@ -102,10 +116,10 @@ def make_eval_queries(corpus: pd.DataFrame, config: EvalConfig | None = None) ->
 class RetrievalEvaluator:
     """Evaluate StanLyric search results using standard IR metrics."""
 
-    def __init__(self, engine: StanLyricSearchEngine):
+    def __init__(self, engine):
         self.engine = engine
 
-    def evaluate_queries(self, queries: pd.DataFrame, top_k: int = 10) -> tuple[pd.DataFrame, pd.DataFrame]:
+    def evaluate_queries(self, queries, top_k=10):
         required = {"query", "target_doc_id"}
         missing = required - set(queries.columns)
         if missing:
@@ -113,8 +127,12 @@ class RetrievalEvaluator:
 
         detail_rows = []
         ranks = []
-        for _, qrow in tqdm(queries.iterrows(), total=len(queries), desc="Evaluating retrieval"):
-            results = self.engine.search(qrow["query"], top_k=top_k, include_full_lyrics=False)
+        for _, qrow in tqdm(
+            queries.iterrows(), total=len(queries), desc="Evaluating retrieval"
+        ):
+            results = self.engine.search(
+                qrow["query"], top_k=top_k, include_full_lyrics=False
+            )
             target = qrow["target_doc_id"]
             match = results[results["doc_id"] == target]
             rank = int(match.iloc[0]["rank"]) if not match.empty else None
@@ -150,13 +168,13 @@ class RetrievalEvaluator:
         details_df = pd.DataFrame(detail_rows)
         return metrics_df, details_df
 
-    def evaluate_synthetic(self, config: EvalConfig | None = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    def evaluate_synthetic(self, config=None):
         config = config or EvalConfig()
         queries = make_eval_queries(self.engine.corpus, config)
         metrics, details = self.evaluate_queries(queries, top_k=config.top_k)
         return metrics, details, queries
 
 
-def _median_rank_found(ranks: Iterable[int | None]) -> float:
+def _median_rank_found(ranks):
     found = [r for r in ranks if r is not None]
     return float(np.median(found)) if found else float("nan")

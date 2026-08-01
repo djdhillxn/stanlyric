@@ -1,9 +1,7 @@
 """Exploratory analysis helpers for fitted StanLyric NMF topics."""
 
-from __future__ import annotations
 
 from pathlib import Path
-from typing import Sequence
 
 import joblib
 import numpy as np
@@ -14,31 +12,31 @@ from src.data import load_corpus, normalize_song_component
 
 def load_topic_analysis_inputs(
     *,
-    corpus_path: str | Path,
-    model_path: str | Path,
-    topic_terms_path: str | Path,
-) -> tuple[pd.DataFrame, object, object, pd.DataFrame]:
+    corpus_path,
+    model_path,
+    topic_terms_path,
+):
     """Load the corpus, fitted vectorizer/model, and topic-term definitions."""
     corpus = load_corpus(corpus_path)
     artifact = joblib.load(model_path)
-    topic_terms = pd.read_csv(topic_terms_path).sort_values("topic_id").reset_index(
-        drop=True
+    topic_terms = (
+        pd.read_csv(topic_terms_path).sort_values("topic_id").reset_index(drop=True)
     )
     return corpus, artifact["vectorizer"], artifact["model"], topic_terms
 
 
 def transform_corpus_topics(
-    corpus: pd.DataFrame,
-    vectorizer: object,
-    model: object,
-) -> tuple[np.ndarray, np.ndarray]:
+    corpus,
+    vectorizer,
+    model,
+):
     """Transform lyrics into raw NMF weights and row-normalized topic shares."""
     tfidf = vectorizer.transform(corpus["lyrics"].fillna("").astype(str))
     raw_weights = model.transform(tfidf).astype(np.float32)
     return raw_weights, normalize_topic_weights(raw_weights)
 
 
-def normalize_topic_weights(weights: np.ndarray) -> np.ndarray:
+def normalize_topic_weights(weights):
     """Normalize each document's nonnegative topic weights to sum to one."""
     weights = np.asarray(weights, dtype=np.float32)
     totals = weights.sum(axis=1, keepdims=True)
@@ -51,11 +49,11 @@ def normalize_topic_weights(weights: np.ndarray) -> np.ndarray:
 
 
 def topic_overview_frame(
-    corpus: pd.DataFrame,
-    normalized_topics: np.ndarray,
-    topic_terms: pd.DataFrame,
-    top_songs: int = 3,
-) -> pd.DataFrame:
+    corpus,
+    normalized_topics,
+    topic_terms,
+    top_songs=3,
+):
     """Summarize every topic with terms, prevalence, and representative songs."""
     _validate_alignment(corpus, normalized_topics)
     covered = normalized_topics.sum(axis=1) > 0
@@ -94,14 +92,14 @@ def topic_overview_frame(
 
 
 def song_topic_profile(
-    corpus: pd.DataFrame,
-    raw_topics: np.ndarray,
-    normalized_topics: np.ndarray,
-    topic_terms: pd.DataFrame,
+    corpus,
+    raw_topics,
+    normalized_topics,
+    topic_terms,
     *,
-    title: str,
-    artist: str,
-) -> tuple[dict[str, float | int | str], pd.DataFrame]:
+    title,
+    artist,
+):
     """Return a complete 40-topic profile and concentration summary for one song."""
     index = find_song_index(corpus, title=title, artist=artist)
     shares = normalized_topics[index]
@@ -139,12 +137,12 @@ def song_topic_profile(
 
 
 def artist_topic_profile(
-    corpus: pd.DataFrame,
-    normalized_topics: np.ndarray,
-    topic_terms: pd.DataFrame,
+    corpus,
+    normalized_topics,
+    topic_terms,
     *,
-    artist: str,
-) -> tuple[dict[str, float | int | str], pd.DataFrame]:
+    artist,
+):
     """Compare an artist's mean topic mixture with the complete corpus."""
     _validate_alignment(corpus, normalized_topics)
     artist_key = normalize_song_component(artist)
@@ -194,13 +192,13 @@ def artist_topic_profile(
 
 
 def artist_topic_exemplars(
-    corpus: pd.DataFrame,
-    normalized_topics: np.ndarray,
+    corpus,
+    normalized_topics,
     *,
-    artist: str,
-    topic_ids: Sequence[int],
-    top_n: int = 3,
-) -> pd.DataFrame:
+    artist,
+    topic_ids,
+    top_n=3,
+):
     """Return an artist's strongest songs for selected topics."""
     artist_key = normalize_song_component(artist)
     corpus_artist_keys = corpus["artist"].map(normalize_song_component)
@@ -230,7 +228,7 @@ def artist_topic_exemplars(
     return pd.DataFrame(rows)
 
 
-def find_song_index(corpus: pd.DataFrame, *, title: str, artist: str) -> int:
+def find_song_index(corpus, *, title, artist):
     title_key = normalize_song_component(title)
     artist_key = normalize_song_component(artist)
     mask = corpus["title"].map(normalize_song_component).eq(title_key) & corpus[
@@ -246,12 +244,12 @@ def find_song_index(corpus: pd.DataFrame, *, title: str, artist: str) -> int:
 
 def save_exploration_tables(
     *,
-    output_dir: str | Path,
-    topic_overview: pd.DataFrame,
-    song_profiles: pd.DataFrame,
-    artist_profiles: pd.DataFrame,
-    artist_exemplars: pd.DataFrame,
-) -> dict[str, Path]:
+    output_dir,
+    topic_overview,
+    song_profiles,
+    artist_profiles,
+    artist_exemplars,
+):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = {
@@ -267,14 +265,14 @@ def save_exploration_tables(
     return paths
 
 
-def _topic_terms(topic_terms: pd.DataFrame, topic_id: int) -> str:
+def _topic_terms(topic_terms, topic_id):
     matches = topic_terms.loc[topic_terms["topic_id"] == topic_id, "top_terms"]
     if matches.empty:
         raise ValueError(f"Missing term definition for topic {topic_id}")
     return str(matches.iloc[0])
 
 
-def _top_indices(values: np.ndarray, top_n: int) -> np.ndarray:
+def _top_indices(values, top_n):
     top_n = min(top_n, len(values))
     if top_n <= 0:
         return np.array([], dtype=int)
@@ -282,19 +280,19 @@ def _top_indices(values: np.ndarray, top_n: int) -> np.ndarray:
     return indices[np.argsort(-values[indices])]
 
 
-def _normalized_entropy(shares: np.ndarray) -> float:
+def _normalized_entropy(shares):
     nonzero = shares[shares > 0]
     if not len(nonzero):
         return 0.0
     return float(-np.sum(nonzero * np.log(nonzero)) / np.log(len(shares)))
 
 
-def _normalize_profile(shares: np.ndarray) -> np.ndarray:
+def _normalize_profile(shares):
     total = float(shares.sum())
     return shares / total if total > 0 else shares
 
 
-def _validate_alignment(corpus: pd.DataFrame, topics: np.ndarray) -> None:
+def _validate_alignment(corpus, topics):
     if len(corpus) != topics.shape[0]:
         raise ValueError(
             f"Corpus/topic row mismatch: {len(corpus):,} versus {topics.shape[0]:,}"

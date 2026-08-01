@@ -1,17 +1,17 @@
 """Text normalization and tokenization utilities for lyric retrieval."""
 
-from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Iterable, List
 
-_BRACKETED_SECTION_RE = re.compile(r"\[(verse|chorus|bridge|intro|outro|hook|pre-chorus).*?\]", re.I)
+_BRACKETED_SECTION_RE = re.compile(
+    r"\[(verse|chorus|bridge|intro|outro|hook|pre-chorus).*?\]", re.I
+)
 _NON_WORD_RE = re.compile(r"[^a-z0-9'\s]+")
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
-def normalize_text(text: str, keep_apostrophes: bool = True) -> str:
+def normalize_text(text, keep_apostrophes=True):
     """Normalize lyric text for BM25 indexing and search.
 
     The normalization is intentionally conservative. We remove common section headers,
@@ -32,13 +32,13 @@ def normalize_text(text: str, keep_apostrophes: bool = True) -> str:
     return _WHITESPACE_RE.sub(" ", text).strip()
 
 
-def tokenize(text: str) -> List[str]:
+def tokenize(text):
     """Tokenize normalized text into word tokens."""
     text = normalize_text(text)
     return text.split() if text else []
 
 
-def unique_preserve_order(items: Iterable[str]) -> list[str]:
+def unique_preserve_order(items):
     """Return unique strings while preserving original order."""
     seen = set()
     out = []

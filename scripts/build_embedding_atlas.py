@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build full-corpus Leiden communities and a static 3D embedding atlas."""
 
-from __future__ import annotations
 
 import argparse
 import shutil
@@ -30,7 +29,7 @@ from src.embedding_communities import (
 )
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--embedding-dir", default="data/processed/cohere_embeddings")
     parser.add_argument("--output-dir", default="outputs/embedding_communities")
@@ -49,13 +48,15 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
+def main():
     args = parse_args()
     embedding_dir = Path(args.embedding_dir)
     output_dir = Path(args.output_dir)
 
     print(f"Loading finalized embeddings from {embedding_dir}")
-    song_index, raw_embeddings, embedding_manifest = load_embedding_artifacts(embedding_dir)
+    song_index, raw_embeddings, embedding_manifest = load_embedding_artifacts(
+        embedding_dir
+    )
     print(
         f"Embedding matrix: {raw_embeddings.shape[0]:,} songs x "
         f"{raw_embeddings.shape[1]:,} dimensions"
@@ -166,10 +167,7 @@ def main() -> None:
         atlas_paths["portfolio_web_atlas"] = destination
 
     print("\nProjection diagnostics:")
-    print(
-        f"  UMAP trustworthiness: "
-        f"{diagnostics['umap']['trustworthiness']:.4f}"
-    )
+    print(f"  UMAP trustworthiness: " f"{diagnostics['umap']['trustworthiness']:.4f}")
     print(
         f"  UMAP neighbor overlap: "
         f"{diagnostics['umap']['mean_neighbor_overlap']:.4f}"

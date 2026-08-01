@@ -1,18 +1,16 @@
 """Dataset loading, column inference, and corpus preparation."""
 
-from __future__ import annotations
 
 import json
 import math
 import pickle
 import re
 import unicodedata
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Optional
 
 import pandas as pd
 
+from src.records import SimpleRecord
 
 LYRIC_COLUMN_CANDIDATES = [
     "lyrics",
@@ -70,40 +68,52 @@ PLACEHOLDER_RE = re.compile(
 )
 
 
-@dataclass
-class CorpusConfig:
-    min_lyric_chars: int = 80
-    max_docs: Optional[int] = None
-    deduplicate_lyrics: bool = False
+class CorpusConfig(SimpleRecord):
+    _fields = ("min_lyric_chars", "max_docs", "deduplicate_lyrics")
+    _defaults = {
+        "min_lyric_chars": 80,
+        "max_docs": None,
+        "deduplicate_lyrics": False,
+    }
 
 
-@dataclass(frozen=True)
-class CorpusCleaningConfig:
+class CorpusCleaningConfig(SimpleRecord):
     """Controls the explicit quality and song-identity cleaning stage."""
 
-    drop_unknown_artists: bool = True
-    drop_missing_titles: bool = True
-    deduplicate_exact_lyrics: bool = True
-    deduplicate_song_identities: bool = True
-    preserve_explicit_versions: bool = True
+    _fields = (
+        "drop_unknown_artists",
+        "drop_missing_titles",
+        "deduplicate_exact_lyrics",
+        "deduplicate_song_identities",
+        "preserve_explicit_versions",
+    )
+    _defaults = {
+        "drop_unknown_artists": True,
+        "drop_missing_titles": True,
+        "deduplicate_exact_lyrics": True,
+        "deduplicate_song_identities": True,
+        "preserve_explicit_versions": True,
+    }
 
 
-@dataclass(frozen=True)
-class CorpusCleaningReport:
-    input_rows: int
-    unknown_artist_rows_removed: int
-    missing_title_rows_removed: int
-    exact_lyric_duplicate_groups: int
-    exact_lyric_rows_removed: int
-    song_identity_duplicate_groups: int
-    song_identity_rows_removed: int
-    output_rows: int
+class CorpusCleaningReport(SimpleRecord):
+    _fields = (
+        "input_rows",
+        "unknown_artist_rows_removed",
+        "missing_title_rows_removed",
+        "exact_lyric_duplicate_groups",
+        "exact_lyric_rows_removed",
+        "song_identity_duplicate_groups",
+        "song_identity_rows_removed",
+        "output_rows",
+    )
+    _defaults = {}
 
     @property
-    def total_rows_removed(self) -> int:
+    def total_rows_removed(self):
         return self.input_rows - self.output_rows
 
-    def to_dict(self) -> dict[str, int]:
+    def to_dict(self):
         return {
             "input_rows": self.input_rows,
             "unknown_artist_rows_removed": self.unknown_artist_rows_removed,
@@ -117,36 +127,34 @@ class CorpusCleaningReport:
         }
 
 
-def _canonical_column_name(col: str) -> str:
+def _canonical_column_name(col):
     return re.sub(r"[^a-z0-9]+", "_", str(col).lower()).strip("_")
 
 
-def normalize_song_component(value: Any) -> str:
+def normalize_song_component(value):
     """Normalize title/artist text for stable identity comparisons."""
-    text = unicodedata.normalize(
-        "NFKD", "" if value is None else str(value)
-    ).casefold()
+    text = unicodedata.normalize("NFKD", "" if value is None else str(value)).casefold()
     text = "".join(char for char in text if not unicodedata.combining(char))
     text = text.replace("&", " and ").replace("\u2019", "").replace("'", "")
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
 
-def song_identity_key(title: Any, artist: Any) -> str:
+def song_identity_key(title, artist):
     """Return the normalized artist-title key used for song deduplication."""
     return f"{normalize_song_component(artist)}\x1f{normalize_song_component(title)}"
 
 
-def is_unknown_artist(value: Any) -> bool:
+def is_unknown_artist(value):
     return normalize_song_component(value) in UNKNOWN_ARTIST_KEYS
 
 
-def explicit_version_key(title: Any) -> str:
+def explicit_version_key(title):
     """Identify named versions that should remain separate search documents."""
     title_tokens = set(normalize_song_component(title).split())
     return " ".join(sorted(title_tokens & VERSION_TERMS))
 
 
-def score_lyric_quality(lyrics: Any) -> float:
+def score_lyric_quality(lyrics):
     """Score transcription completeness and cleanliness for representative selection."""
     text = (
         ("" if lyrics is None else str(lyrics))
@@ -168,8 +176,8 @@ def score_lyric_quality(lyrics: Any) -> float:
     repetition_ratio = repeated_lines / max(len(substantial_lines), 1)
     unique_tokens = len(set(tokens))
     visible_chars = [char for char in text if not char.isspace()]
-    alphanumeric_ratio = (
-        sum(char.isalnum() for char in visible_chars) / max(len(visible_chars), 1)
+    alphanumeric_ratio = sum(char.isalnum() for char in visible_chars) / max(
+        len(visible_chars), 1
     )
     placeholder_count = len(PLACEHOLDER_RE.findall(text))
 
@@ -191,7 +199,7 @@ def score_lyric_quality(lyrics: Any) -> float:
     )
 
 
-def infer_column(df: pd.DataFrame, candidates: Iterable[str]) -> Optional[str]:
+def infer_column(df, candidates):
     """Find the best matching column from a candidate list."""
     canonical_to_original = {_canonical_column_name(c): c for c in df.columns}
     for cand in candidates:
@@ -205,7 +213,7 @@ def infer_column(df: pd.DataFrame, candidates: Iterable[str]) -> Optional[str]:
     return None
 
 
-def read_any_table(path: str | Path) -> pd.DataFrame:
+def read_any_table(path):
     """Read CSV/TSV/JSON/JSONL/Parquet/Pickle into a DataFrame.
 
     Pickle files from public datasets can contain either DataFrames, dicts, or lists of
@@ -236,7 +244,7 @@ def read_any_table(path: str | Path) -> pd.DataFrame:
     raise ValueError(f"Unsupported table file type: {path}")
 
 
-def _object_to_dataframe(obj: Any) -> pd.DataFrame:
+def _object_to_dataframe(obj):
     if isinstance(obj, pd.DataFrame):
         return obj
     if isinstance(obj, list):
@@ -249,11 +257,13 @@ def _object_to_dataframe(obj: Any) -> pd.DataFrame:
         try:
             return pd.DataFrame(obj)
         except ValueError:
-            return pd.DataFrame.from_dict(obj, orient="index").reset_index(names="source_id")
+            return pd.DataFrame.from_dict(obj, orient="index").reset_index(
+                names="source_id"
+            )
     raise ValueError(f"Cannot convert object of type {type(obj)} to DataFrame")
 
 
-def load_txt_directory(directory: str | Path) -> pd.DataFrame:
+def load_txt_directory(directory):
     """Load a directory of .txt lyric files into a DataFrame."""
     directory = Path(directory)
     rows = []
@@ -278,7 +288,7 @@ def load_txt_directory(directory: str | Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _parse_title_artist_from_stem(stem: str) -> tuple[str, str]:
+def _parse_title_artist_from_stem(stem):
     # Handles common patterns like "artist - title" or "artist_title".
     for sep in [" - ", "--", "__"]:
         if sep in stem:
@@ -287,7 +297,7 @@ def _parse_title_artist_from_stem(stem: str) -> tuple[str, str]:
     return stem.replace("_", " ").strip(), ""
 
 
-def load_raw_dataset(path: str | Path) -> pd.DataFrame:
+def load_raw_dataset(path):
     """Load either a single table file or a directory of lyric .txt files."""
     path = Path(path)
     if path.is_dir():
@@ -311,7 +321,7 @@ def load_raw_dataset(path: str | Path) -> pd.DataFrame:
     return read_any_table(path)
 
 
-def prepare_corpus(df: pd.DataFrame, config: CorpusConfig | None = None) -> pd.DataFrame:
+def prepare_corpus(df, config=None):
     """Normalize arbitrary lyric data into StanLyric's canonical corpus schema.
 
     Output columns:
@@ -352,7 +362,10 @@ def prepare_corpus(df: pd.DataFrame, config: CorpusConfig | None = None) -> pd.D
         )
     if config.deduplicate_lyrics:
         corpus["_dedupe_key"] = (
-            corpus["lyrics"].str.lower().str.replace(r"\s+", " ", regex=True).str.strip()
+            corpus["lyrics"]
+            .str.lower()
+            .str.replace(r"\s+", " ", regex=True)
+            .str.strip()
         )
         corpus = corpus.drop_duplicates("_dedupe_key").drop(columns=["_dedupe_key"])
     if config.max_docs is not None:
@@ -364,9 +377,9 @@ def prepare_corpus(df: pd.DataFrame, config: CorpusConfig | None = None) -> pd.D
 
 
 def clean_corpus(
-    corpus: pd.DataFrame,
-    config: CorpusCleaningConfig | None = None,
-) -> tuple[pd.DataFrame, CorpusCleaningReport]:
+    corpus,
+    config=None,
+):
     """Filter weak metadata and retain one high-quality row per song identity.
 
     The stage is deliberately separate from :func:`prepare_corpus` so callers can
@@ -496,11 +509,11 @@ def clean_corpus(
     return cleaned, report
 
 
-def _normalized_lyric_key(lyrics: Any) -> str:
+def _normalized_lyric_key(lyrics):
     return re.sub(r"\s+", " ", str(lyrics).casefold()).strip()
 
 
-def _title_artifact_penalty(title: Any) -> int:
+def _title_artifact_penalty(title):
     """Penalize obvious source-generated title suffixes during exact deduplication."""
     text = str(title).strip()
     penalty = 0
@@ -513,7 +526,7 @@ def _title_artifact_penalty(title: Any) -> int:
     return penalty
 
 
-def _maybe_reshape_wide_lyrics_table(df: pd.DataFrame) -> pd.DataFrame:
+def _maybe_reshape_wide_lyrics_table(df):
     """Convert tables with one song per column into one song per row.
 
     Some lyrics datasets store records transposed, with columns like
@@ -546,12 +559,12 @@ def _maybe_reshape_wide_lyrics_table(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _has_exact_column(df: pd.DataFrame, candidates: Iterable[str]) -> bool:
+def _has_exact_column(df, candidates):
     canonical_columns = {_canonical_column_name(column) for column in df.columns}
     return any(candidate in canonical_columns for candidate in candidates)
 
 
-def _is_missing_value(value: Any) -> bool:
+def _is_missing_value(value):
     if value is None:
         return True
     if isinstance(value, (list, tuple, dict, set)):
@@ -562,7 +575,7 @@ def _is_missing_value(value: Any) -> bool:
         return False
 
 
-def _parse_wide_song_column(column: Any) -> tuple[str, str, str]:
+def _parse_wide_song_column(column):
     source = str(column)
     parts = [part.strip() for part in source.split(" --- ")]
     if len(parts) >= 3:
@@ -573,7 +586,7 @@ def _parse_wide_song_column(column: Any) -> tuple[str, str, str]:
     return title, artist, source
 
 
-def save_corpus(corpus: pd.DataFrame, output_path: str | Path) -> Path:
+def save_corpus(corpus, output_path):
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     if output_path.suffix.lower() in {".parquet", ".pq"}:
@@ -583,14 +596,14 @@ def save_corpus(corpus: pd.DataFrame, output_path: str | Path) -> Path:
     return output_path
 
 
-def load_corpus(path: str | Path) -> pd.DataFrame:
+def load_corpus(path):
     path = Path(path)
     if path.suffix.lower() in {".parquet", ".pq"}:
         return _read_parquet(path)
     return read_any_table(path)
 
 
-def _write_parquet(df: pd.DataFrame, path: Path) -> None:
+def _write_parquet(df, path):
     """Write parquet without pandas' parquet-engine shim.
 
     Some pandas/pyarrow version combinations raise ArrowKeyError while pandas
@@ -609,7 +622,7 @@ def _write_parquet(df: pd.DataFrame, path: Path) -> None:
     pq.write_table(table, path)
 
 
-def _read_parquet(path: Path) -> pd.DataFrame:
+def _read_parquet(path):
     """Read parquet through pyarrow directly for symmetry with _write_parquet."""
     try:
         import pyarrow.parquet as pq

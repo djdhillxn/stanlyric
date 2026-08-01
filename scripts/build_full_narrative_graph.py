@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build a resumable Stanford OpenIE graph for the complete StanLyric corpus."""
 
-from __future__ import annotations
 
 import argparse
 import hashlib
@@ -13,7 +12,6 @@ import shutil
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,18 +35,18 @@ from src.openie_graph import (
     run_stanford_openie,
     write_openie_input,
 )
-
+from src.records import asdict
 
 PIPELINE_VERSION = 3
 LOGGER = logging.getLogger("stanlyric.openie")
 
 
-def default_java_executable(name: str) -> str:
+def default_java_executable(name):
     candidate = Path(sys.prefix) / "lib" / "jvm" / "bin" / name
     return str(candidate) if candidate.exists() else name
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", default="data/processed/corpus.parquet")
     parser.add_argument("--corenlp-dir", default=".tools/stanford-corenlp-4.5.10")
@@ -92,7 +90,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def corpus_fingerprint(corpus: pd.DataFrame) -> str:
+def corpus_fingerprint(corpus):
     digest = hashlib.sha256()
     for row in corpus[["doc_id", "title", "artist"]].itertuples(index=False):
         digest.update("\x1f".join(map(str, row)).encode("utf-8"))
@@ -100,25 +98,25 @@ def corpus_fingerprint(corpus: pd.DataFrame) -> str:
     return digest.hexdigest()
 
 
-def write_json_atomic(payload: dict, path: Path) -> None:
+def write_json_atomic(payload, path):
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     temporary.replace(path)
 
 
-def write_parquet_atomic(frame: pd.DataFrame, path: Path) -> None:
+def write_parquet_atomic(frame, path):
     temporary = path.with_suffix(path.suffix + ".tmp")
     frame.to_parquet(temporary, index=False, compression="zstd")
     temporary.replace(path)
 
 
 def validate_or_create_manifest(
-    path: Path,
-    corpus: pd.DataFrame,
-    args: argparse.Namespace,
-    sentence_config: LyricSentenceConfig,
-    filter_config: TripleFilterConfig,
-) -> dict:
+    path,
+    corpus,
+    args,
+    sentence_config,
+    filter_config,
+):
     manifest = {
         "pipeline_version": PIPELINE_VERSION,
         "corpus_fingerprint": corpus_fingerprint(corpus),
@@ -141,10 +139,10 @@ def validate_or_create_manifest(
 
 
 def batch_paths(
-    output_dir: Path,
-    batch_index: int,
-    scratch_dir: Path | None = None,
-) -> dict[str, Path]:
+    output_dir,
+    batch_index,
+    scratch_dir=None,
+):
     name = f"part-{batch_index:05d}"
     work_dir = scratch_dir or output_dir / "work"
     return {
@@ -159,7 +157,7 @@ def batch_paths(
     }
 
 
-def aggregate_batch_reports(report_dir: Path) -> dict[str, int | float]:
+def aggregate_batch_reports(report_dir):
     reports = [
         json.loads(path.read_text(encoding="utf-8"))
         for path in sorted(report_dir.glob("part-*.json"))
@@ -170,7 +168,7 @@ def aggregate_batch_reports(report_dir: Path) -> dict[str, int | float]:
         for key in report
         if key not in {"batch_index", "elapsed_seconds", "acceptance_rate"}
     }
-    combined: dict[str, int | float] = {
+    combined = {
         key: int(sum(int(report.get(key, 0)) for report in reports))
         for key in sorted(additive)
     }
@@ -185,14 +183,16 @@ def aggregate_batch_reports(report_dir: Path) -> dict[str, int | float]:
 
 
 def extract_batches(
-    corpus: pd.DataFrame,
-    args: argparse.Namespace,
-    output_dir: Path,
-    sentence_config: LyricSentenceConfig,
-    filter_config: TripleFilterConfig,
-) -> None:
+    corpus,
+    args,
+    output_dir,
+    sentence_config,
+    filter_config,
+):
     scratch_dir = Path(args.scratch_dir) if args.scratch_dir else None
-    build_dir = (scratch_dir / "java_build") if scratch_dir else output_dir / "java_build"
+    build_dir = (
+        (scratch_dir / "java_build") if scratch_dir else output_dir / "java_build"
+    )
     compile_openie_bridge(
         corenlp_dir=args.corenlp_dir,
         java_source="java/StanLyricOpenIE.java",
@@ -262,7 +262,7 @@ def extract_batches(
         progress.close()
 
 
-def _update_extraction_progress(progress: tqdm, report: dict) -> None:
+def _update_extraction_progress(progress, report):
     progress.update(1)
     progress.set_postfix(
         songs=f"{int(report['songs']):,}",
@@ -272,24 +272,23 @@ def _update_extraction_progress(progress: tqdm, report: dict) -> None:
     )
 
 
-def _batch_is_complete(paths: dict[str, Path]) -> bool:
+def _batch_is_complete(paths):
     return all(
-        paths[name].exists()
-        for name in ("report", "accepted", "raw", "sentences")
+        paths[name].exists() for name in ("report", "accepted", "raw", "sentences")
     )
 
 
 def _extract_one_batch(
-    corpus: pd.DataFrame,
-    args: argparse.Namespace,
-    output_dir: Path,
-    sentence_config: LyricSentenceConfig,
-    filter_config: TripleFilterConfig,
-    batch_index: int,
-    start: int,
-    total_batches: int,
-    build_dir: Path,
-) -> dict[str, int | float]:
+    corpus,
+    args,
+    output_dir,
+    sentence_config,
+    filter_config,
+    batch_index,
+    start,
+    total_batches,
+    build_dir,
+):
     scratch_dir = Path(args.scratch_dir) if args.scratch_dir else None
     paths = batch_paths(output_dir, batch_index, scratch_dir)
     started = time.monotonic()
@@ -350,7 +349,7 @@ def _extract_one_batch(
     return report
 
 
-def _count_error_rows(path: Path) -> int:
+def _count_error_rows(path):
     if not path.exists():
         return 0
     with path.open(encoding="utf-8") as handle:
@@ -358,11 +357,11 @@ def _count_error_rows(path: Path) -> int:
 
 
 def assemble_graph(
-    corpus: pd.DataFrame,
-    output_dir: Path,
-    work_dir: str | Path | None = None,
-    no_progress: bool = False,
-) -> dict[str, int | float]:
+    corpus,
+    output_dir,
+    work_dir=None,
+    no_progress=False,
+):
     database_path = output_dir / "narrative_graph.sqlite"
     work_dir = Path(work_dir) if work_dir else output_dir
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -372,8 +371,12 @@ def assemble_graph(
         Path(str(temporary_database) + suffix).unlink(missing_ok=True)
     connection = initialize_narrative_graph_database(temporary_database)
     try:
-        accepted_paths = sorted((output_dir / "accepted_triples").glob("part-*.parquet"))
-        batch_size = json.loads((output_dir / "manifest.json").read_text())["batch_songs"]
+        accepted_paths = sorted(
+            (output_dir / "accepted_triples").glob("part-*.parquet")
+        )
+        batch_size = json.loads((output_dir / "manifest.json").read_text())[
+            "batch_songs"
+        ]
         expected_batches = (len(corpus) + int(batch_size) - 1) // int(batch_size)
         if len(accepted_paths) != expected_batches:
             raise RuntimeError(
@@ -433,7 +436,7 @@ def assemble_graph(
     return report
 
 
-def main() -> None:
+def main():
     args = parse_args()
     if args.batch_songs <= 0:
         raise ValueError("--batch-songs must be positive.")
@@ -498,7 +501,7 @@ def main() -> None:
     LOGGER.info("Full graph report:\n%s", json.dumps(report, indent=2))
 
 
-def configure_logging(output_dir: Path, requested_path: str | None) -> Path:
+def configure_logging(output_dir, requested_path):
     log_path = (
         Path(requested_path)
         if requested_path

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Search StanLyric from the command line."""
 
-from __future__ import annotations
 
 import argparse
 
@@ -20,8 +19,18 @@ def parse_args():
 def main():
     args = parse_args()
     engine = StanLyricSearchEngine.load(args.index)
-    results = engine.search(args.query, top_k=args.top_k, include_full_lyrics=args.include_full_lyrics)
-    cols = ["rank", "title", "artist", "bm25_score", "confidence", "matched_terms", "snippet"]
+    results = engine.search(
+        args.query, top_k=args.top_k, include_full_lyrics=args.include_full_lyrics
+    )
+    cols = [
+        "rank",
+        "title",
+        "artist",
+        "bm25_score",
+        "confidence",
+        "matched_terms",
+        "snippet",
+    ]
     print(results[cols].to_string(index=False))
 
 

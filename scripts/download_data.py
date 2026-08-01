@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Download one lyrics/metadata file from Hugging Face without pulling the full dataset."""
 
-from __future__ import annotations
 
 import argparse
 
@@ -19,9 +18,20 @@ def parse_args():
     parser.add_argument("--repo-id", default=DEFAULT_REPO_ID)
     parser.add_argument("--output-dir", default="data/raw")
     parser.add_argument("--max-size-mb", type=float, default=900.0)
-    parser.add_argument("--filename", default=None, help="Exact filename/path in the HF dataset repo.")
-    parser.add_argument("--rank", type=int, default=0, help="Download the Nth ranked candidate if --filename is omitted.")
-    parser.add_argument("--dry-run", action="store_true", help="Only show ranked candidates; do not download.")
+    parser.add_argument(
+        "--filename", default=None, help="Exact filename/path in the HF dataset repo."
+    )
+    parser.add_argument(
+        "--rank",
+        type=int,
+        default=0,
+        help="Download the Nth ranked candidate if --filename is omitted.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Only show ranked candidates; do not download.",
+    )
     return parser.parse_args()
 
 
@@ -33,7 +43,9 @@ def main():
         return
 
     if args.filename:
-        local_path = download_file(args.filename, repo_id=args.repo_id, output_dir=args.output_dir)
+        local_path = download_file(
+            args.filename, repo_id=args.repo_id, output_dir=args.output_dir
+        )
         print(f"Downloaded: {local_path}")
         return
 

@@ -1,21 +1,18 @@
 """Stable three-level CPM hierarchy over the StanLyric song graph."""
 
-from __future__ import annotations
 
 import json
 import math
 import warnings
-from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from itertools import combinations, product
 from pathlib import Path
-from typing import Any, Iterable
 
 import joblib
 import numpy as np
 import pandas as pd
-from scipy.spatial.distance import jensenshannon
 from scipy.sparse import coo_matrix
+from scipy.spatial.distance import jensenshannon
 from sklearn.metrics import adjusted_rand_score
 from sklearn.metrics.cluster import contingency_matrix
 from sklearn.preprocessing import normalize
@@ -31,122 +28,158 @@ from src.community_interpretability import (
     graph_metrics_and_boundaries,
     sampled_silhouette_metrics,
 )
+from src.records import SimpleRecord, asdict
 from src.topic_analysis import normalize_topic_weights
-
 
 HIERARCHY_SCHEMA_VERSION = 1
 LEVELS = ("region", "community", "neighborhood")
 
 
-@dataclass(frozen=True)
-class CPMHierarchyConfig:
+class CPMHierarchyConfig(SimpleRecord):
     """Controls CPM discovery, stability selection, and adaptive refinement."""
 
-    middle_resolutions: tuple[float, ...] = (
-        0.00022,
-        0.00026,
-        0.00030,
-        0.00035,
-        0.00041,
-        0.00048,
-        0.00056,
-        0.00065,
+    _fields = (
+        "middle_resolutions",
+        "middle_seeds",
+        "middle_iterations",
+        "middle_min_communities",
+        "middle_max_communities",
+        "middle_max_largest_song_share",
+        "middle_max_small_song_share",
+        "middle_score_tolerance",
+        "region_resolution_multipliers",
+        "region_seeds",
+        "region_iterations",
+        "region_min_count",
+        "region_max_count",
+        "region_max_largest_song_share",
+        "neighborhood_resolution_multipliers",
+        "neighborhood_seeds",
+        "neighborhood_iterations",
+        "neighborhood_min_parent_size",
+        "neighborhood_min_child_size",
+        "neighborhood_max_small_song_share",
+        "neighborhood_min_seed_ari",
+        "neighborhood_min_internal_retention",
+        "neighborhood_min_cohesion_gain",
+        "neighborhood_min_topic_js",
+        "small_community_size",
+        "profile_resolution_range",
+        "profile_seed",
+        "profile_iterations",
+        "profile_min_count_change",
+        "profile_min_log_resolution_change",
+        "random_state",
     )
-    middle_seeds: tuple[int, ...] = (11, 29, 42, 71, 101)
-    middle_iterations: int = 4
-    middle_min_communities: int = 45
-    middle_max_communities: int = 190
-    middle_max_largest_song_share: float = 0.16
-    middle_max_small_song_share: float = 0.03
-    middle_score_tolerance: float = 0.02
-    region_resolution_multipliers: tuple[float, ...] = (
-        0.19,
-        0.20,
-        0.21,
-        0.22,
-        0.23,
-        0.24,
-        0.25,
-        0.26,
-        0.28,
-        0.32,
-    )
-    region_seeds: tuple[int, ...] = (11, 29, 42, 71, 101)
-    region_iterations: int = 4
-    region_min_count: int = 6
-    region_max_count: int = 24
-    region_max_largest_song_share: float = 0.45
-    neighborhood_resolution_multipliers: tuple[float, ...] = (
-        1.35,
-        1.65,
-        2.00,
-        2.40,
-    )
-    neighborhood_seeds: tuple[int, ...] = (11, 42, 71)
-    neighborhood_iterations: int = 2
-    neighborhood_min_parent_size: int = 200
-    neighborhood_min_child_size: int = 30
-    neighborhood_max_small_song_share: float = 0.05
-    neighborhood_min_seed_ari: float = 0.80
-    neighborhood_min_internal_retention: float = 0.55
-    neighborhood_min_cohesion_gain: float = 0.003
-    neighborhood_min_topic_js: float = 0.001
-    small_community_size: int = 30
-    profile_resolution_range: tuple[float, float] = (0.00020, 0.00070)
-    profile_seed: int = 42
-    profile_iterations: int = 2
-    profile_min_count_change: int = 8
-    profile_min_log_resolution_change: float = 0.12
-    random_state: int = 42
+    _defaults = {
+        "middle_resolutions": (
+            0.00022,
+            0.00026,
+            0.00030,
+            0.00035,
+            0.00041,
+            0.00048,
+            0.00056,
+            0.00065,
+        ),
+        "middle_seeds": (11, 29, 42, 71, 101),
+        "middle_iterations": 4,
+        "middle_min_communities": 45,
+        "middle_max_communities": 190,
+        "middle_max_largest_song_share": 0.16,
+        "middle_max_small_song_share": 0.03,
+        "middle_score_tolerance": 0.02,
+        "region_resolution_multipliers": (
+            0.19,
+            0.20,
+            0.21,
+            0.22,
+            0.23,
+            0.24,
+            0.25,
+            0.26,
+            0.28,
+            0.32,
+        ),
+        "region_seeds": (11, 29, 42, 71, 101),
+        "region_iterations": 4,
+        "region_min_count": 6,
+        "region_max_count": 24,
+        "region_max_largest_song_share": 0.45,
+        "neighborhood_resolution_multipliers": (
+            1.35,
+            1.65,
+            2.00,
+            2.40,
+        ),
+        "neighborhood_seeds": (11, 42, 71),
+        "neighborhood_iterations": 2,
+        "neighborhood_min_parent_size": 200,
+        "neighborhood_min_child_size": 30,
+        "neighborhood_max_small_song_share": 0.05,
+        "neighborhood_min_seed_ari": 0.80,
+        "neighborhood_min_internal_retention": 0.55,
+        "neighborhood_min_cohesion_gain": 0.003,
+        "neighborhood_min_topic_js": 0.001,
+        "small_community_size": 30,
+        "profile_resolution_range": (0.00020, 0.00070),
+        "profile_seed": 42,
+        "profile_iterations": 2,
+        "profile_min_count_change": 8,
+        "profile_min_log_resolution_change": 0.12,
+        "random_state": 42,
+    }
 
 
-@dataclass
-class ResolutionSweepResult:
+class ResolutionSweepResult(SimpleRecord):
     """All runs and seed-agreement diagnostics for one resolution sweep."""
 
-    runs: pd.DataFrame
-    stability: pd.DataFrame
-    memberships: dict[tuple[float, int], np.ndarray]
+    _fields = ("runs", "stability", "memberships")
+    _defaults = {}
 
 
-@dataclass
-class HierarchyInterpretabilityResult:
+class HierarchyInterpretabilityResult(SimpleRecord):
     """Interpretability tables shared by all hierarchy levels."""
 
-    node_metrics: pd.DataFrame
-    terms: pd.DataFrame
-    nmf_topics: pd.DataFrame
-    representative_songs: pd.DataFrame
-    boundary_songs: pd.DataFrame
-    silhouette_summary: dict[str, Any]
+    _fields = (
+        "node_metrics",
+        "terms",
+        "nmf_topics",
+        "representative_songs",
+        "boundary_songs",
+        "silhouette_summary",
+    )
+    _defaults = {}
 
 
-@dataclass
-class HierarchicalCommunityResult:
+class HierarchicalCommunityResult(SimpleRecord):
     """Complete structural and interpretability artifacts for the hierarchy."""
 
-    song_membership: pd.DataFrame
-    hierarchy_nodes: pd.DataFrame
-    hierarchy_edges: pd.DataFrame
-    middle_profile: pd.DataFrame
-    middle_sweep: ResolutionSweepResult
-    region_sweep: ResolutionSweepResult
-    neighborhood_diagnostics: pd.DataFrame
-    interpretability: HierarchyInterpretabilityResult
-    web_payload: dict[str, Any]
-    run_summary: dict[str, Any]
+    _fields = (
+        "song_membership",
+        "hierarchy_nodes",
+        "hierarchy_edges",
+        "middle_profile",
+        "middle_sweep",
+        "region_sweep",
+        "neighborhood_diagnostics",
+        "interpretability",
+        "web_payload",
+        "run_summary",
+    )
+    _defaults = {}
 
 
-def utc_now_iso() -> str:
+def utc_now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def variation_of_information(
-    labels_left: np.ndarray,
-    labels_right: np.ndarray,
+    labels_left,
+    labels_right,
     *,
-    normalized: bool = True,
-) -> float:
+    normalized=True,
+):
     """Return variation of information between two hard partitions."""
     labels_left = np.asarray(labels_left)
     labels_right = np.asarray(labels_right)
@@ -162,17 +195,24 @@ def variation_of_information(
     joint = table.tocoo()
     joint_prob = joint.data / n_samples
     mutual_information = float(
-        np.sum(joint_prob * np.log(joint_prob / (row_prob[joint.row] * col_prob[joint.col])))
+        np.sum(
+            joint_prob
+            * np.log(joint_prob / (row_prob[joint.row] * col_prob[joint.col]))
+        )
     )
-    entropy_left = -float(np.sum(row_prob[row_prob > 0] * np.log(row_prob[row_prob > 0])))
-    entropy_right = -float(np.sum(col_prob[col_prob > 0] * np.log(col_prob[col_prob > 0])))
+    entropy_left = -float(
+        np.sum(row_prob[row_prob > 0] * np.log(row_prob[row_prob > 0]))
+    )
+    entropy_right = -float(
+        np.sum(col_prob[col_prob > 0] * np.log(col_prob[col_prob > 0]))
+    )
     value = max(entropy_left + entropy_right - 2.0 * mutual_information, 0.0)
     if normalized:
         value /= math.log(len(labels_left)) if len(labels_left) > 1 else 1.0
     return float(value)
 
 
-def adjusted_rand(labels_left: np.ndarray, labels_right: np.ndarray) -> float:
+def adjusted_rand(labels_left, labels_right):
     """Calculate ARI without sklearn's high-class-count classification warning."""
     with warnings.catch_warnings():
         warnings.filterwarnings(
@@ -184,11 +224,11 @@ def adjusted_rand(labels_left: np.ndarray, labels_right: np.ndarray) -> float:
 
 
 def aligned_assignment_stability(
-    reference_labels: np.ndarray,
-    alternative_memberships: Iterable[np.ndarray],
+    reference_labels,
+    alternative_memberships,
     *,
-    sample_weights: np.ndarray | None = None,
-) -> np.ndarray:
+    sample_weights=None,
+):
     """Measure per-node agreement after overlap-aligning alternative labels."""
     reference_labels = np.asarray(reference_labels, dtype=np.int32)
     weights = (
@@ -228,9 +268,9 @@ def aligned_assignment_stability(
 
 
 def discover_cpm_resolution_profile(
-    graph: Any,
-    config: CPMHierarchyConfig | None = None,
-) -> pd.DataFrame:
+    graph,
+    config=None,
+):
     """Use Leiden's bisection profile to discover meaningful CPM change points."""
     config = config or CPMHierarchyConfig()
     try:
@@ -268,16 +308,16 @@ def discover_cpm_resolution_profile(
 
 
 def run_cpm_resolution_sweep(
-    graph: Any,
+    graph,
     *,
-    resolutions: Iterable[float],
-    seeds: Iterable[int],
-    n_iterations: int,
-    small_community_size: int = 30,
-    node_sizes: np.ndarray | None = None,
-    progress: bool = True,
-    description: str = "CPM resolution sweep",
-) -> ResolutionSweepResult:
+    resolutions,
+    seeds,
+    n_iterations,
+    small_community_size=30,
+    node_sizes=None,
+    progress=True,
+    description="CPM resolution sweep",
+):
     """Run CPM over a shared resolution grid and summarize seed stability."""
     try:
         import leidenalg as la
@@ -288,12 +328,12 @@ def run_cpm_resolution_sweep(
     seeds = tuple(int(value) for value in seeds)
     jobs = list(product(resolutions, seeds))
     iterator = tqdm(jobs, desc=description, unit="run", disable=not progress)
-    rows: list[dict[str, Any]] = []
-    memberships: dict[tuple[float, int], np.ndarray] = {}
+    rows = []
+    memberships = {}
     graph_size = graph.vcount()
 
     for resolution, seed in iterator:
-        kwargs: dict[str, Any] = {
+        kwargs = {
             "weights": "weight",
             "resolution_parameter": resolution,
         }
@@ -317,7 +357,9 @@ def run_cpm_resolution_sweep(
                 "seed": seed,
                 "n_communities": int(len(sizes)),
                 "quality": float(partition.quality()),
-                "modularity": float(graph.modularity(membership.tolist(), weights="weight")),
+                "modularity": float(
+                    graph.modularity(membership.tolist(), weights="weight")
+                ),
                 "largest_community_size": int(sizes.max()),
                 "largest_community_share": float(sizes.max() / graph_size),
                 "median_community_size": float(np.median(sizes)),
@@ -338,17 +380,17 @@ def run_cpm_resolution_sweep(
 
 
 def summarize_resolution_stability(
-    runs: pd.DataFrame,
-    memberships: dict[tuple[float, int], np.ndarray],
-) -> pd.DataFrame:
+    runs,
+    memberships,
+):
     """Measure within-resolution seed agreement and adjacent-resolution persistence."""
-    rows: list[dict[str, Any]] = []
-    medoid_labels: dict[float, np.ndarray] = {}
+    rows = []
+    medoid_labels = {}
     for resolution, group in runs.groupby("resolution", sort=True):
         seeds = group["seed"].astype(int).tolist()
         pair_rows = []
-        seed_ari: dict[int, list[float]] = {seed: [] for seed in seeds}
-        seed_vi: dict[int, list[float]] = {seed: [] for seed in seeds}
+        seed_ari = {seed: [] for seed in seeds}
+        seed_vi = {seed: [] for seed in seeds}
         for seed_left, seed_right in combinations(seeds, 2):
             left = memberships[(float(resolution), seed_left)]
             right = memberships[(float(resolution), seed_right)]
@@ -377,7 +419,9 @@ def summarize_resolution_stability(
             medoid_seed = seeds[0]
 
         medoid_run = group[group["seed"] == medoid_seed].iloc[0]
-        medoid_labels[float(resolution)] = memberships[(float(resolution), int(medoid_seed))]
+        medoid_labels[float(resolution)] = memberships[
+            (float(resolution), int(medoid_seed))
+        ]
         rows.append(
             {
                 "resolution": float(resolution),
@@ -433,18 +477,18 @@ def summarize_resolution_stability(
 
 
 def selected_membership(
-    sweep: ResolutionSweepResult,
-    selected_row: pd.Series,
-) -> np.ndarray:
+    sweep,
+    selected_row,
+):
     """Return a copy of the medoid membership for a selected stability row."""
     key = (float(selected_row["resolution"]), int(selected_row["medoid_seed"]))
     return np.asarray(sweep.memberships[key], dtype=np.int32).copy()
 
 
 def score_middle_partition_candidates(
-    stability: pd.DataFrame,
-    config: CPMHierarchyConfig | None = None,
-) -> pd.DataFrame:
+    stability,
+    config=None,
+):
     """Annotate middle-layer candidates with gates and the selection objective."""
     config = config or CPMHierarchyConfig()
     candidates = stability.copy()
@@ -453,7 +497,10 @@ def score_middle_partition_candidates(
             config.middle_min_communities,
             config.middle_max_communities,
         )
-        & (candidates["largest_community_share"] <= config.middle_max_largest_song_share)
+        & (
+            candidates["largest_community_share"]
+            <= config.middle_max_largest_song_share
+        )
         & (candidates["small_song_share"] <= config.middle_max_small_song_share)
     )
     candidates["selection_score"] = (
@@ -465,7 +512,9 @@ def score_middle_partition_candidates(
     candidates["near_optimal"] = False
     eligible = candidates[candidates["eligible"]]
     if eligible.empty:
-        raise ValueError("No middle resolution passed the count, balance, and fragmentation gates.")
+        raise ValueError(
+            "No middle resolution passed the count, balance, and fragmentation gates."
+        )
     best_score = float(eligible["selection_score"].max())
     candidates.loc[
         candidates["eligible"]
@@ -477,9 +526,9 @@ def score_middle_partition_candidates(
 
 
 def select_middle_partition(
-    stability: pd.DataFrame,
-    config: CPMHierarchyConfig | None = None,
-) -> pd.Series:
+    stability,
+    config=None,
+):
     """Select a stable, balanced middle partition without targeting an exact count."""
     candidates = score_middle_partition_candidates(stability, config)
     parsimonious = candidates[candidates["near_optimal"]]
@@ -490,7 +539,7 @@ def select_middle_partition(
     ).iloc[0]
 
 
-def relabel_by_size(labels: np.ndarray) -> tuple[np.ndarray, pd.DataFrame]:
+def relabel_by_size(labels):
     """Relabel a partition deterministically from largest to smallest."""
     labels = np.asarray(labels, dtype=np.int32)
     old_labels, sizes = np.unique(labels, return_counts=True)
@@ -510,9 +559,9 @@ def relabel_by_size(labels: np.ndarray) -> tuple[np.ndarray, pd.DataFrame]:
 
 
 def aggregate_partition_graph(
-    edges: pd.DataFrame,
-    song_labels: np.ndarray,
-) -> tuple[Any, np.ndarray, pd.DataFrame]:
+    edges,
+    song_labels,
+):
     """Aggregate a song graph into a weighted graph over a fixed partition."""
     try:
         import igraph as ig
@@ -559,17 +608,19 @@ def aggregate_partition_graph(
 
 
 def score_region_partition_candidates(
-    stability: pd.DataFrame,
+    stability,
     *,
-    config: CPMHierarchyConfig | None = None,
-) -> pd.DataFrame:
+    config=None,
+):
     """Annotate coarse-layer candidates with balance gates and stability scores."""
     config = config or CPMHierarchyConfig()
     candidates = stability.copy()
     candidates["eligible"] = candidates["n_communities"].between(
         config.region_min_count,
         config.region_max_count,
-    ) & (candidates["largest_region_song_share"] <= config.region_max_largest_song_share)
+    ) & (
+        candidates["largest_region_song_share"] <= config.region_max_largest_song_share
+    )
     candidates["selection_score"] = (
         0.60 * candidates["median_seed_ari"]
         + 0.25 * candidates["adjacent_resolution_ari"]
@@ -583,11 +634,11 @@ def score_region_partition_candidates(
 
 
 def select_region_partition(
-    stability: pd.DataFrame,
+    stability,
     *,
-    aggregate_node_sizes: np.ndarray | None = None,
-    config: CPMHierarchyConfig | None = None,
-) -> pd.Series:
+    aggregate_node_sizes=None,
+    config=None,
+):
     """Select a stable coarse partition from the middle-community graph."""
     candidates = score_region_partition_candidates(stability, config=config)
     eligible = candidates[candidates["eligible"]]
@@ -599,9 +650,9 @@ def select_region_partition(
 
 
 def add_region_song_size_metrics(
-    sweep: ResolutionSweepResult,
-    aggregate_node_sizes: np.ndarray,
-) -> pd.DataFrame:
+    sweep,
+    aggregate_node_sizes,
+):
     """Add actual song-count balance to a sweep over aggregated communities."""
     rows = []
     total_songs = float(np.sum(aggregate_node_sizes))
@@ -626,9 +677,9 @@ def add_region_song_size_metrics(
 
 
 def _cosine_cohesion(
-    normalized_embeddings: np.ndarray,
-    labels: np.ndarray,
-) -> float:
+    normalized_embeddings,
+    labels,
+):
     labels = np.asarray(labels, dtype=np.int32)
     weighted_sum = 0.0
     for label in np.unique(labels):
@@ -642,9 +693,9 @@ def _cosine_cohesion(
 
 
 def _topic_js_separation(
-    topic_shares: np.ndarray,
-    labels: np.ndarray,
-) -> float:
+    topic_shares,
+    labels,
+):
     labels = np.asarray(labels, dtype=np.int32)
     parent = topic_shares.mean(axis=0).astype(np.float64)
     parent /= max(float(parent.sum()), 1e-12)
@@ -658,7 +709,7 @@ def _topic_js_separation(
     return weighted / len(labels)
 
 
-def _internal_weight_retention(graph: Any, labels: np.ndarray) -> float:
+def _internal_weight_retention(graph, labels):
     if graph.ecount() == 0:
         return 1.0
     edge_array = np.asarray(graph.get_edgelist(), dtype=np.int32)
@@ -668,14 +719,14 @@ def _internal_weight_retention(graph: Any, labels: np.ndarray) -> float:
 
 
 def _neighborhood_candidate_metrics(
-    graph: Any,
-    labels: np.ndarray,
+    graph,
+    labels,
     *,
-    normalized_embeddings: np.ndarray,
-    topic_shares: np.ndarray,
-    parent_cohesion: float,
-    min_child_size: int,
-) -> dict[str, Any]:
+    normalized_embeddings,
+    topic_shares,
+    parent_cohesion,
+    min_child_size,
+):
     sizes = np.bincount(labels)
     small = sizes < min_child_size
     embedding_cohesion = _cosine_cohesion(normalized_embeddings, labels)
@@ -693,22 +744,22 @@ def _neighborhood_candidate_metrics(
 
 
 def build_adaptive_neighborhoods(
-    graph: Any,
-    middle_labels: np.ndarray,
+    graph,
+    middle_labels,
     *,
-    normalized_embeddings: np.ndarray,
-    topic_shares: np.ndarray,
-    middle_resolution: float,
-    config: CPMHierarchyConfig | None = None,
-    progress: bool = True,
-) -> tuple[np.ndarray, np.ndarray, pd.DataFrame, pd.DataFrame]:
+    normalized_embeddings,
+    topic_shares,
+    middle_resolution,
+    config=None,
+    progress=True,
+):
     """Split suitable middle communities into stable, constrained neighborhoods."""
     config = config or CPMHierarchyConfig()
     middle_labels = np.asarray(middle_labels, dtype=np.int32)
     neighborhood_labels = np.full(len(middle_labels), -1, dtype=np.int32)
     neighborhood_stability = np.ones(len(middle_labels), dtype=np.float32)
-    diagnostic_rows: list[dict[str, Any]] = []
-    selected_rows: list[dict[str, Any]] = []
+    diagnostic_rows = []
+    selected_rows = []
     next_neighborhood_id = 0
     middle_ids = np.unique(middle_labels)
     iterator = tqdm(
@@ -775,7 +826,8 @@ def build_adaptive_neighborhoods(
                 and metrics["small_child_count"] == 0
                 and metrics["internal_weight_retention"]
                 >= config.neighborhood_min_internal_retention
-                and metrics["embedding_cohesion_gain"] >= config.neighborhood_min_cohesion_gain
+                and metrics["embedding_cohesion_gain"]
+                >= config.neighborhood_min_cohesion_gain
                 and metrics["topic_js_separation"] >= config.neighborhood_min_topic_js
             )
             score = (
@@ -890,11 +942,11 @@ def build_adaptive_neighborhoods(
 
 
 def load_nmf_topic_shares(
-    corpus: pd.DataFrame,
+    corpus,
     *,
-    nmf_model_path: str | Path,
-    nmf_topic_terms_path: str | Path,
-) -> tuple[np.ndarray, pd.DataFrame]:
+    nmf_model_path,
+    nmf_topic_terms_path,
+):
     """Transform lyrics into normalized shares from the saved NMF model."""
     artifact = joblib.load(nmf_model_path)
     vectorizer = artifact["vectorizer"]
@@ -907,16 +959,18 @@ def load_nmf_topic_shares(
 
 
 def nmf_topic_frame_from_shares(
-    topic_shares: np.ndarray,
-    labels: np.ndarray,
-    community_order: pd.DataFrame,
-    topic_terms: pd.DataFrame,
-) -> pd.DataFrame:
+    topic_shares,
+    labels,
+    community_order,
+    topic_terms,
+):
     """Average precomputed NMF shares within each hierarchy node."""
     covered = topic_shares.sum(axis=1) > 0
     corpus_mean = topic_shares[covered].mean(axis=0)
     corpus_mean = corpus_mean / max(float(corpus_mean.sum()), 1e-12)
-    terms_by_topic = topic_terms.set_index("topic_id")["top_terms"].astype(str).to_dict()
+    terms_by_topic = (
+        topic_terms.set_index("topic_id")["top_terms"].astype(str).to_dict()
+    )
     rank_by_id = community_order.set_index("community_id")["community_rank"].to_dict()
     rows = []
     for community_id in community_order["community_id"]:
@@ -954,15 +1008,15 @@ def nmf_topic_frame_from_shares(
 
 
 def build_song_hierarchy_membership(
-    song_index: pd.DataFrame,
+    song_index,
     *,
-    region_labels: np.ndarray,
-    middle_labels: np.ndarray,
-    neighborhood_labels: np.ndarray,
-    region_stability: np.ndarray | None = None,
-    community_stability: np.ndarray | None = None,
-    neighborhood_stability: np.ndarray | None = None,
-) -> pd.DataFrame:
+    region_labels,
+    middle_labels,
+    neighborhood_labels,
+    region_stability=None,
+    community_stability=None,
+    neighborhood_stability=None,
+):
     """Create one strict Region-Community-Neighborhood path per song."""
     membership = song_index.copy().reset_index(drop=True)
     required = {"doc_id", "title", "artist"}
@@ -970,7 +1024,10 @@ def build_song_hierarchy_membership(
     if missing:
         raise ValueError("Song index is missing: " + ", ".join(sorted(missing)))
     if not (
-        len(membership) == len(region_labels) == len(middle_labels) == len(neighborhood_labels)
+        len(membership)
+        == len(region_labels)
+        == len(middle_labels)
+        == len(neighborhood_labels)
     ):
         raise ValueError("Hierarchy labels and song index must have equal lengths.")
 
@@ -994,7 +1051,9 @@ def build_song_hierarchy_membership(
             else np.asarray(values, dtype=np.float32)
         )
 
-    neighborhood_sizes = membership.groupby("neighborhood_id").size().sort_values(ascending=False)
+    neighborhood_sizes = (
+        membership.groupby("neighborhood_id").size().sort_values(ascending=False)
+    )
     global_rank = {
         int(neighborhood_id): rank
         for rank, neighborhood_id in enumerate(neighborhood_sizes.index, start=1)
@@ -1012,7 +1071,9 @@ def build_song_hierarchy_membership(
     local_order["neighborhood_rank_within_community"] = (
         local_order.groupby("community_id").cumcount() + 1
     )
-    local_lookup = local_order.set_index("neighborhood_id")["neighborhood_rank_within_community"]
+    local_lookup = local_order.set_index("neighborhood_id")[
+        "neighborhood_rank_within_community"
+    ]
     membership["neighborhood_rank_within_community"] = (
         membership["neighborhood_id"].map(local_lookup).astype(np.int32)
     )
@@ -1020,10 +1081,12 @@ def build_song_hierarchy_membership(
     return membership
 
 
-def assert_strict_hierarchy(membership: pd.DataFrame) -> None:
+def assert_strict_hierarchy(membership):
     """Raise when a child node maps to more than one parent."""
     community_parent_counts = membership.groupby("community_id")["region_id"].nunique()
-    neighborhood_parent_counts = membership.groupby("neighborhood_id")["community_id"].nunique()
+    neighborhood_parent_counts = membership.groupby("neighborhood_id")[
+        "community_id"
+    ].nunique()
     if not community_parent_counts.eq(1).all():
         raise ValueError("At least one community belongs to multiple regions.")
     if not neighborhood_parent_counts.eq(1).all():
@@ -1031,14 +1094,14 @@ def assert_strict_hierarchy(membership: pd.DataFrame) -> None:
 
 
 def hierarchy_structure_frames(
-    membership: pd.DataFrame,
+    membership,
     *,
-    middle_selection: pd.Series,
-    region_selection: pd.Series,
-    neighborhood_selections: pd.DataFrame,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+    middle_selection,
+    region_selection,
+    neighborhood_selections,
+):
     """Build hierarchy node and parent-child edge tables."""
-    rows: list[dict[str, Any]] = []
+    rows = []
     region_sizes = membership.groupby("region_id").size()
     for region_id, size in region_sizes.items():
         group = membership[membership["region_id"] == region_id]
@@ -1053,7 +1116,9 @@ def hierarchy_structure_frames(
                 "resolution": float(region_selection["resolution"]),
                 "stability_ari": float(region_selection["median_seed_ari"]),
                 "stability_nvi": float(region_selection["median_seed_nvi"]),
-                "assignment_stability": float(group["region_assignment_stability"].mean()),
+                "assignment_stability": float(
+                    group["region_assignment_stability"].mean()
+                ),
                 "is_terminal": False,
             }
         )
@@ -1070,12 +1135,16 @@ def hierarchy_structure_frames(
                 "level": "community",
                 "level_id": int(community_id),
                 "level_rank": int(community_id) + 1,
-                "parent_node_id": (f"R{int(community_parent.loc[community_id]) + 1:03d}"),
+                "parent_node_id": (
+                    f"R{int(community_parent.loc[community_id]) + 1:03d}"
+                ),
                 "size": int(size),
                 "resolution": float(middle_selection["resolution"]),
                 "stability_ari": float(middle_selection["median_seed_ari"]),
                 "stability_nvi": float(middle_selection["median_seed_nvi"]),
-                "assignment_stability": float(group["community_assignment_stability"].mean()),
+                "assignment_stability": float(
+                    group["community_assignment_stability"].mean()
+                ),
                 "is_terminal": bool(split["n_children"] == 1),
             }
         )
@@ -1095,7 +1164,9 @@ def hierarchy_structure_frames(
                 "resolution": float(selected["selected_resolution"]),
                 "stability_ari": float(selected["selected_seed_ari"]),
                 "stability_nvi": float(selected["selected_seed_nvi"]),
-                "assignment_stability": float(group["neighborhood_assignment_stability"].mean()),
+                "assignment_stability": float(
+                    group["neighborhood_assignment_stability"].mean()
+                ),
                 "is_terminal": True,
             }
         )
@@ -1111,15 +1182,15 @@ def hierarchy_structure_frames(
 
 def analyze_hierarchy_interpretability(
     *,
-    corpus: pd.DataFrame,
-    membership: pd.DataFrame,
-    edges: pd.DataFrame,
-    embeddings: np.ndarray,
-    topic_shares: np.ndarray,
-    topic_terms: pd.DataFrame,
-    hierarchy_nodes: pd.DataFrame,
-    config: CommunityInterpretabilityConfig | None = None,
-) -> HierarchyInterpretabilityResult:
+    corpus,
+    membership,
+    edges,
+    embeddings,
+    topic_shares,
+    topic_terms,
+    hierarchy_nodes,
+    config=None,
+):
     """Explain every hierarchy node with shared lexical and semantic evidence."""
     config = config or CommunityInterpretabilityConfig(
         top_terms=12,
@@ -1153,7 +1224,7 @@ def analyze_hierarchy_interpretability(
     nmf_frames = []
     representative_frames = []
     boundary_frames = []
-    silhouette_summary: dict[str, Any] = {}
+    silhouette_summary = {}
 
     for level in LEVELS:
         id_column = f"{level}_id"
@@ -1173,7 +1244,9 @@ def analyze_hierarchy_interpretability(
         )
         level_aligned = aligned.copy()
         level_aligned["community_id"] = labels
-        level_aligned["community_rank"] = membership[rank_column].to_numpy(dtype=np.int32)
+        level_aligned["community_rank"] = membership[rank_column].to_numpy(
+            dtype=np.int32
+        )
         terms = community_term_frame(
             binary_terms,
             feature_names,
@@ -1265,7 +1338,7 @@ def analyze_hierarchy_interpretability(
     )
 
 
-def hierarchy_node_id(level: str, level_id: int) -> str:
+def hierarchy_node_id(level, level_id):
     if level == "region":
         return f"R{level_id + 1:03d}"
     if level == "community":
@@ -1277,11 +1350,11 @@ def hierarchy_node_id(level: str, level_id: int) -> str:
 
 def build_hierarchy_web_payload(
     *,
-    membership: pd.DataFrame,
-    nodes: pd.DataFrame,
-    interpretability: HierarchyInterpretabilityResult,
-    run_summary: dict[str, Any],
-) -> dict[str, Any]:
+    membership,
+    nodes,
+    interpretability,
+    run_summary,
+):
     """Build a compact no-lyrics payload for later portfolio integration."""
     node_payload = []
     for node in nodes.itertuples(index=False):
@@ -1313,18 +1386,26 @@ def build_hierarchy_web_payload(
                 "level": level,
                 "level_id": level_id,
                 "rank": int(node.level_rank),
-                "parent": (None if pd.isna(node.parent_node_id) else str(node.parent_node_id)),
+                "parent": (
+                    None if pd.isna(node.parent_node_id) else str(node.parent_node_id)
+                ),
                 "size": int(node.size),
                 "label": str(metric["term_label"]),
                 "terminal": bool(node.is_terminal),
-                "resolution": (None if pd.isna(node.resolution) else float(node.resolution)),
+                "resolution": (
+                    None if pd.isna(node.resolution) else float(node.resolution)
+                ),
                 "metrics": {
                     "embedding_cohesion": float(metric["embedding_cohesion_mean"]),
                     "conductance": float(metric["conductance"]),
-                    "internal_strength_fraction": float(metric["internal_strength_fraction"]),
+                    "internal_strength_fraction": float(
+                        metric["internal_strength_fraction"]
+                    ),
                     "silhouette_estimate": float(metric["silhouette_estimate"]),
                     "artist_count": int(metric["artist_count"]),
-                    "artist_entropy_normalized": float(metric["artist_entropy_normalized"]),
+                    "artist_entropy_normalized": float(
+                        metric["artist_entropy_normalized"]
+                    ),
                     "dominant_artist": str(metric["dominant_artist"]),
                     "dominant_artist_share": float(metric["dominant_artist_share"]),
                     "assignment_stability": float(node.assignment_stability),
@@ -1388,8 +1469,12 @@ def build_hierarchy_web_payload(
             "region_ids": membership["region_id"].astype(int).tolist(),
             "community_ids": membership["community_id"].astype(int).tolist(),
             "neighborhood_ids": membership["neighborhood_id"].astype(int).tolist(),
-            "region_stability": (membership["region_assignment_stability"].round(4).tolist()),
-            "community_stability": (membership["community_assignment_stability"].round(4).tolist()),
+            "region_stability": (
+                membership["region_assignment_stability"].round(4).tolist()
+            ),
+            "community_stability": (
+                membership["community_assignment_stability"].round(4).tolist()
+            ),
             "neighborhood_stability": (
                 membership["neighborhood_assignment_stability"].round(4).tolist()
             ),
@@ -1400,19 +1485,19 @@ def build_hierarchy_web_payload(
 
 def build_hierarchical_communities(
     *,
-    graph: Any,
-    edges: pd.DataFrame,
-    song_index: pd.DataFrame,
-    corpus: pd.DataFrame,
-    embeddings: np.ndarray,
-    nmf_model_path: str | Path,
-    nmf_topic_terms_path: str | Path,
-    baseline_membership: pd.DataFrame | None = None,
-    config: CPMHierarchyConfig | None = None,
-    interpretability_config: CommunityInterpretabilityConfig | None = None,
-    run_resolution_profile: bool = True,
-    progress: bool = True,
-) -> HierarchicalCommunityResult:
+    graph,
+    edges,
+    song_index,
+    corpus,
+    embeddings,
+    nmf_model_path,
+    nmf_topic_terms_path,
+    baseline_membership=None,
+    config=None,
+    interpretability_config=None,
+    run_resolution_profile=True,
+    progress=True,
+):
     """Build and explain the complete strict three-level CPM hierarchy."""
     config = config or CPMHierarchyConfig()
     if len(song_index) != graph.vcount() or len(song_index) != embeddings.shape[0]:
@@ -1457,14 +1542,20 @@ def build_hierarchical_communities(
             middle_sweep.stability["resolution"],
             float(middle_selection["resolution"]),
         )
-        & (middle_sweep.stability["medoid_seed"] == int(middle_selection["medoid_seed"])),
+        & (
+            middle_sweep.stability["medoid_seed"]
+            == int(middle_selection["medoid_seed"])
+        ),
         "selected",
     ] = True
     middle_raw = selected_membership(middle_sweep, middle_selection)
     middle_resolution = float(middle_selection["resolution"])
     middle_assignment_stability = aligned_assignment_stability(
         middle_raw,
-        [middle_sweep.memberships[(middle_resolution, seed)] for seed in config.middle_seeds],
+        [
+            middle_sweep.memberships[(middle_resolution, seed)]
+            for seed in config.middle_seeds
+        ],
     )
     middle_labels, _ = relabel_by_size(middle_raw)
 
@@ -1503,7 +1594,10 @@ def build_hierarchical_communities(
             region_sweep.stability["resolution"],
             float(region_selection["resolution"]),
         )
-        & (region_sweep.stability["medoid_seed"] == int(region_selection["medoid_seed"])),
+        & (
+            region_sweep.stability["medoid_seed"]
+            == int(region_selection["medoid_seed"])
+        ),
         "selected",
     ] = True
     middle_to_region_raw = selected_membership(
@@ -1513,7 +1607,10 @@ def build_hierarchical_communities(
     region_resolution = float(region_selection["resolution"])
     middle_region_stability = aligned_assignment_stability(
         middle_to_region_raw,
-        [region_sweep.memberships[(region_resolution, seed)] for seed in config.region_seeds],
+        [
+            region_sweep.memberships[(region_resolution, seed)]
+            for seed in config.region_seeds
+        ],
         sample_weights=aggregate_node_sizes,
     )
     region_assignment_stability = middle_region_stability[middle_labels]
@@ -1587,7 +1684,7 @@ def build_hierarchical_communities(
     )
     nodes = nodes.rename(columns={"community_size": "size"})
 
-    baseline_comparison: dict[str, Any] = {}
+    baseline_comparison = {}
     if baseline_membership is not None:
         baseline = baseline_membership.copy()
         baseline["doc_id"] = baseline["doc_id"].astype(str)
@@ -1625,7 +1722,9 @@ def build_hierarchical_communities(
         "region_seed": int(region_selection["medoid_seed"]),
         "region_seed_ari": float(region_selection["median_seed_ari"]),
         "region_seed_nvi": float(region_selection["median_seed_nvi"]),
-        "mean_region_assignment_stability": float(membership["region_assignment_stability"].mean()),
+        "mean_region_assignment_stability": float(
+            membership["region_assignment_stability"].mean()
+        ),
         "mean_community_assignment_stability": float(
             membership["community_assignment_stability"].mean()
         ),
@@ -1658,9 +1757,9 @@ def build_hierarchical_communities(
 
 
 def save_hierarchical_community_artifacts(
-    output_dir: str | Path,
-    result: HierarchicalCommunityResult,
-) -> dict[str, Path]:
+    output_dir,
+    result,
+):
     """Persist complete experiments, hierarchy tables, and compact web data."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1675,7 +1774,8 @@ def save_hierarchical_community_artifacts(
         "region_runs": output_dir / "region_resolution_runs.parquet",
         "region_stability": output_dir / "region_resolution_stability.parquet",
         "region_memberships": output_dir / "region_resolution_memberships.npz",
-        "neighborhood_diagnostics": output_dir / "neighborhood_split_diagnostics.parquet",
+        "neighborhood_diagnostics": output_dir
+        / "neighborhood_split_diagnostics.parquet",
         "node_metrics": output_dir / "hierarchy_node_metrics.parquet",
         "terms": output_dir / "hierarchy_terms.parquet",
         "nmf_topics": output_dir / "hierarchy_nmf_topics.parquet",
@@ -1739,9 +1839,9 @@ def save_hierarchical_community_artifacts(
 
 
 def _write_membership_archive(
-    path: Path,
-    memberships: dict[tuple[float, int], np.ndarray],
-) -> None:
+    path,
+    memberships,
+):
     arrays = {}
     metadata = []
     for index, ((resolution, seed), labels) in enumerate(sorted(memberships.items())):
@@ -1759,10 +1859,10 @@ def _write_membership_archive(
 
 
 def _write_hierarchy_graphml(
-    nodes: pd.DataFrame,
-    edges: pd.DataFrame,
-    path: Path,
-) -> None:
+    nodes,
+    edges,
+    path,
+):
     import networkx as nx
 
     graph = nx.DiGraph()
@@ -1784,7 +1884,7 @@ def _write_hierarchy_graphml(
     nx.write_graphml(graph, path)
 
 
-def _write_parquet(frame: pd.DataFrame, path: Path) -> None:
+def _write_parquet(frame, path):
     import pyarrow as pa
     import pyarrow.parquet as pq
 

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Extract Stanford OpenIE triples and build a lyric narrative graph."""
 
-from __future__ import annotations
 
 import argparse
 import json
@@ -24,7 +23,6 @@ from src.openie_graph import (
     write_openie_input,
 )
 
-
 DEFAULT_SONGS = (
     ("Eminem", "Lose Yourself"),
     ("Sting", "Desert Rose"),
@@ -32,7 +30,7 @@ DEFAULT_SONGS = (
 )
 
 
-def parse_song(value: str) -> tuple[str, str]:
+def parse_song(value):
     try:
         artist, title = value.split("|", 1)
     except ValueError as error:
@@ -44,12 +42,12 @@ def parse_song(value: str) -> tuple[str, str]:
     return artist.strip(), title.strip()
 
 
-def default_java_executable(name: str) -> str:
+def default_java_executable(name):
     candidate = Path(sys.prefix) / "lib" / "jvm" / "bin" / name
     return str(candidate) if candidate.exists() else name
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", default="data/processed/corpus.parquet")
     parser.add_argument("--corenlp-dir", default=".tools/stanford-corenlp-4.5.10")
@@ -83,7 +81,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
+def main():
     args = parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

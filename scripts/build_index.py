@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build and save a BM25 StanLyric search index."""
 
-from __future__ import annotations
 
 import argparse
 

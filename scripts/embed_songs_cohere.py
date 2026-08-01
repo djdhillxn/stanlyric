@@ -4,30 +4,28 @@ The runner is resumable: completed part files are skipped on rerun, and each
 checkpoint writes metadata, compressed embeddings, a manifest, and request logs.
 """
 
-from __future__ import annotations
 
 import argparse
 import os
 import random
 import time
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pandas as pd
 from tqdm.auto import tqdm
 
 from src.cohere_embeddings import (
-    CohereEmbeddingConfig,
     DEFAULT_BATCH_SIZE,
-    DEFAULT_CHECKPOINT_BATCHES,
     DEFAULT_CHARS_PER_TOKEN,
+    DEFAULT_CHECKPOINT_BATCHES,
     DEFAULT_EMBEDDING_TYPE,
-    DEFAULT_INPUTS_PER_MINUTE,
     DEFAULT_INPUT_TYPE,
+    DEFAULT_INPUTS_PER_MINUTE,
     DEFAULT_MODEL,
     DEFAULT_OUTPUT_DIMENSION,
     DEFAULT_TOKENS_PER_MINUTE,
+    CohereEmbeddingConfig,
     InputsPerMinuteLimiter,
     SongEmbeddingTextConfig,
     append_jsonl,
@@ -58,7 +56,7 @@ from src.cohere_embeddings import (
 from src.data import load_corpus
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(
         description="Build resumable Cohere Embed v4 song embeddings."
     )
@@ -67,9 +65,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--input-type", default=DEFAULT_INPUT_TYPE)
     parser.add_argument("--embedding-type", default=DEFAULT_EMBEDDING_TYPE)
-    parser.add_argument("--output-dimension", type=int, default=DEFAULT_OUTPUT_DIMENSION)
+    parser.add_argument(
+        "--output-dimension", type=int, default=DEFAULT_OUTPUT_DIMENSION
+    )
     parser.add_argument("--batch-size", type=int, default=DEFAULT_BATCH_SIZE)
-    parser.add_argument("--inputs-per-minute", type=int, default=DEFAULT_INPUTS_PER_MINUTE)
+    parser.add_argument(
+        "--inputs-per-minute", type=int, default=DEFAULT_INPUTS_PER_MINUTE
+    )
     parser.add_argument(
         "--tokens-per-minute",
         type=int,
@@ -104,7 +106,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def exception_status_code(exc: Exception) -> int | None:
+def exception_status_code(exc):
     for attr in ["status_code", "status"]:
         value = getattr(exc, attr, None)
         if value is not None:
@@ -123,7 +125,7 @@ def exception_status_code(exc: Exception) -> int | None:
     return None
 
 
-def retry_after_seconds(exc: Exception) -> float | None:
+def retry_after_seconds(exc):
     response = getattr(exc, "response", None)
     headers = getattr(response, "headers", None)
     if not headers:
@@ -137,7 +139,7 @@ def retry_after_seconds(exc: Exception) -> float | None:
         return None
 
 
-def is_retryable(exc: Exception) -> bool:
+def is_retryable(exc):
     status = exception_status_code(exc)
     if status is None:
         name = type(exc).__name__.lower()
@@ -147,15 +149,15 @@ def is_retryable(exc: Exception) -> bool:
 
 def embed_with_retries(
     *,
-    client: Any,
-    texts: list[str],
-    embedding_config: CohereEmbeddingConfig,
-    max_retries: int,
-    retry_base_seconds: float,
-    retry_max_seconds: float,
-    output_dir: Path,
-    batch_doc_ids: list[str],
-) -> np.ndarray:
+    client,
+    texts,
+    embedding_config,
+    max_retries,
+    retry_base_seconds,
+    retry_max_seconds,
+    output_dir,
+    batch_doc_ids,
+):
     from src.cohere_embeddings import embed_texts
 
     attempt = 0
@@ -206,14 +208,14 @@ def embed_with_retries(
 
 def print_run_estimate(
     *,
-    corpus_path: Path,
-    output_dir: Path,
-    n_rows: int,
-    embedding_config: CohereEmbeddingConfig,
-    batch_size: int,
-    inputs_per_minute: int,
-    tokens_per_minute: int,
-) -> None:
+    corpus_path,
+    output_dir,
+    n_rows,
+    embedding_config,
+    batch_size,
+    inputs_per_minute,
+    tokens_per_minute,
+):
     api_calls = estimate_api_calls(n_rows, batch_size)
     storage = estimate_embedding_bytes(n_rows, embedding_config.output_dimension)
     minimum_minutes = estimate_minimum_minutes(n_rows, inputs_per_minute)
@@ -242,12 +244,12 @@ def print_run_estimate(
 
 def flush_part(
     *,
-    output_dir: Path,
-    part_index: int,
-    metadata_frames: list[pd.DataFrame],
-    embedding_matrices: list[np.ndarray],
-    manifest: dict[str, Any],
-) -> int:
+    output_dir,
+    part_index,
+    metadata_frames,
+    embedding_matrices,
+    manifest,
+):
     if not metadata_frames:
         return part_index
     metadata = pd.concat(metadata_frames, ignore_index=True)
@@ -271,13 +273,15 @@ def flush_part(
     return part_index + 1
 
 
-def main() -> None:
+def main():
     args = parse_args()
     corpus_path = Path(args.corpus)
     output_dir = Path(args.output_dir)
 
     if args.batch_size <= 0 or args.batch_size > 96:
-        raise ValueError("Cohere Embed supports at most 96 texts per request; set 1 <= batch-size <= 96.")
+        raise ValueError(
+            "Cohere Embed supports at most 96 texts per request; set 1 <= batch-size <= 96."
+        )
     if args.checkpoint_batches <= 0:
         raise ValueError("--checkpoint-batches must be positive.")
 
@@ -298,7 +302,9 @@ def main() -> None:
         manifest["finalized"] = True
         manifest["final_artifacts"] = result
         write_manifest(output_dir, manifest)
-        print(f"Assembled {result['rows']:,} rows x {result['dimension']:,} dimensions.")
+        print(
+            f"Assembled {result['rows']:,} rows x {result['dimension']:,} dimensions."
+        )
         print(f"Matrix: {result['matrix_path']}")
         print(f"Index: {result['index_path']}")
         return
@@ -371,8 +377,8 @@ def main() -> None:
         input_limiter = InputsPerMinuteLimiter(args.inputs_per_minute)
         token_limiter = InputsPerMinuteLimiter(args.tokens_per_minute)
         part_index = next_part_index(output_dir)
-        metadata_frames: list[pd.DataFrame] = []
-        embedding_matrices: list[np.ndarray] = []
+        metadata_frames = []
+        embedding_matrices = []
         batches_since_flush = 0
 
         progress = tqdm(
@@ -382,7 +388,9 @@ def main() -> None:
             desc="Cohere embeddings",
         )
         try:
-            for batch in iter_unembedded_batches(inputs, completed_doc_ids, args.batch_size):
+            for batch in iter_unembedded_batches(
+                inputs, completed_doc_ids, args.batch_size
+            ):
                 texts = batch["embedding_text"].astype(str).tolist()
                 doc_ids = batch["doc_id"].astype(str).tolist()
                 estimated_tokens = estimate_batch_tokens(texts, args.chars_per_token)
@@ -470,7 +478,9 @@ def main() -> None:
         manifest["finalized"] = True
         manifest["final_artifacts"] = result
         write_manifest(output_dir, manifest)
-        print(f"Assembled {result['rows']:,} rows x {result['dimension']:,} dimensions.")
+        print(
+            f"Assembled {result['rows']:,} rows x {result['dimension']:,} dimensions."
+        )
         print(f"Matrix: {final_embedding_matrix_path(output_dir)}")
         print(f"Index: {final_index_path(output_dir)}")
 

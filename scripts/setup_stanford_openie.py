@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Download and unpack the pinned Stanford CoreNLP distribution."""
 
-from __future__ import annotations
 
 import argparse
 import shutil
@@ -10,11 +9,10 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-
 DEFAULT_VERSION = "4.5.10"
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", default=DEFAULT_VERSION)
     parser.add_argument("--tools-dir", default=".tools")
@@ -22,7 +20,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def download(url: str, destination: Path) -> None:
+def download(url, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": "StanLyric/0.1"})
@@ -45,7 +43,7 @@ def download(url: str, destination: Path) -> None:
     temporary.replace(destination)
 
 
-def safe_extract(archive: Path, destination: Path) -> None:
+def safe_extract(archive, destination):
     destination = destination.resolve()
     with zipfile.ZipFile(archive) as bundle:
         for member in bundle.infolist():
@@ -55,7 +53,7 @@ def safe_extract(archive: Path, destination: Path) -> None:
         bundle.extractall(destination)
 
 
-def main() -> None:
+def main():
     args = parse_args()
     tools_dir = Path(args.tools_dir).resolve()
     distribution_name = f"stanford-corenlp-{args.version}"
@@ -78,7 +76,9 @@ def main() -> None:
     print(f"Extracting to {tools_dir}")
     safe_extract(archive, tools_dir)
     if not destination.exists() or not list(destination.glob("stanford-corenlp-*.jar")):
-        sys.exit(f"CoreNLP archive did not produce the expected directory: {destination}")
+        sys.exit(
+            f"CoreNLP archive did not produce the expected directory: {destination}"
+        )
     print(f"CoreNLP is ready: {destination}")
 
 

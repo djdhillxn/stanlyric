@@ -1,16 +1,13 @@
 """Stanford OpenIE extraction and lyric narrative graph construction."""
 
-from __future__ import annotations
 
-import json
 import hashlib
+import json
 import os
 import re
 import sqlite3
 import subprocess
-from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Sequence
 
 import networkx as nx
 import numpy as np
@@ -19,7 +16,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from src.data import normalize_song_component
-
+from src.records import SimpleRecord, asdict
 
 SECTION_HEADER_RE = re.compile(
     r"^\s*[\[(](?:verse|chorus|bridge|intro|outro|hook|pre-chorus|refrain|interlude)"
@@ -40,7 +37,18 @@ NEGATION_RE = re.compile(
 )
 PLACEHOLDER_RE = re.compile(r"(?:\*{2,}|\?{3,}|_{3,}|\ufffd)")
 DETERMINERS = {"a", "an", "the"}
-FIRST_PERSON = {"i", "me", "my", "mine", "myself", "we", "us", "our", "ours", "ourselves"}
+FIRST_PERSON = {
+    "i",
+    "me",
+    "my",
+    "mine",
+    "myself",
+    "we",
+    "us",
+    "our",
+    "ours",
+    "ourselves",
+}
 SECOND_PERSON = {"you", "your", "yours", "yourself", "yourselves"}
 THIRD_PERSON = {
     "he",
@@ -105,34 +113,47 @@ ACCEPTED_TRIPLE_COLUMNS = [
 ]
 
 
-@dataclass(frozen=True)
-class LyricSentenceConfig:
-    min_tokens: int = 4
-    max_lines: int = 3
-    max_chars: int = 320
-    drop_vocalizations: bool = True
+class LyricSentenceConfig(SimpleRecord):
+    _fields = ("min_tokens", "max_lines", "max_chars", "drop_vocalizations")
+    _defaults = {
+        "min_tokens": 4,
+        "max_lines": 3,
+        "max_chars": 320,
+        "drop_vocalizations": True,
+    }
 
 
-@dataclass(frozen=True)
-class TripleFilterConfig:
-    min_confidence: float = 0.55
-    max_subject_tokens: int = 12
-    max_relation_tokens: int = 10
-    max_object_tokens: int = 18
-    drop_questions: bool = False
-    drop_both_pronoun_arguments: bool = True
+class TripleFilterConfig(SimpleRecord):
+    _fields = (
+        "min_confidence",
+        "max_subject_tokens",
+        "max_relation_tokens",
+        "max_object_tokens",
+        "drop_questions",
+        "drop_both_pronoun_arguments",
+    )
+    _defaults = {
+        "min_confidence": 0.55,
+        "max_subject_tokens": 12,
+        "max_relation_tokens": 10,
+        "max_object_tokens": 18,
+        "drop_questions": False,
+        "drop_both_pronoun_arguments": True,
+    }
 
 
-@dataclass(frozen=True)
-class OpenIERunConfig:
-    java_memory: str = "2g"
-    timeout_seconds: int = 1800
+class OpenIERunConfig(SimpleRecord):
+    _fields = ("java_memory", "timeout_seconds")
+    _defaults = {
+        "java_memory": "2g",
+        "timeout_seconds": 1800,
+    }
 
 
 def prepare_lyric_sentences(
-    corpus: pd.DataFrame,
-    config: LyricSentenceConfig | None = None,
-) -> pd.DataFrame:
+    corpus,
+    config=None,
+):
     """Turn lyric lines into unique, provenance-preserving pseudo-sentences."""
     config = config or LyricSentenceConfig()
     required = {"doc_id", "title", "artist", "lyrics"}
@@ -143,7 +164,7 @@ def prepare_lyric_sentences(
     records = []
     for _, song in corpus.iterrows():
         candidates = _song_sentence_candidates(str(song["lyrics"]), config)
-        grouped: dict[str, dict] = {}
+        grouped = {}
         for candidate in candidates:
             key = _sentence_key(candidate["sentence_text"])
             if not key:
@@ -166,7 +187,7 @@ def prepare_lyric_sentences(
     return pd.DataFrame(records, columns=SENTENCE_COLUMNS)
 
 
-def write_openie_input(sentences: pd.DataFrame, path: str | Path) -> Path:
+def write_openie_input(sentences, path):
     """Write sentence IDs and one-line text for the Java bridge."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -179,11 +200,11 @@ def write_openie_input(sentences: pd.DataFrame, path: str | Path) -> Path:
 
 def compile_openie_bridge(
     *,
-    corenlp_dir: str | Path,
-    java_source: str | Path,
-    build_dir: str | Path,
-    javac_bin: str = "javac",
-) -> Path:
+    corenlp_dir,
+    java_source,
+    build_dir,
+    javac_bin="javac",
+):
     """Compile the small Java API bridge against a CoreNLP distribution."""
     corenlp_dir = Path(corenlp_dir).resolve()
     java_source = Path(java_source).resolve()
@@ -212,15 +233,15 @@ def compile_openie_bridge(
 
 def run_stanford_openie(
     *,
-    input_path: str | Path,
-    output_path: str | Path,
-    corenlp_dir: str | Path,
-    build_dir: str | Path,
-    java_bin: str = "java",
-    config: OpenIERunConfig | None = None,
-    error_path: str | Path | None = None,
-    log_path: str | Path | None = None,
-) -> Path:
+    input_path,
+    output_path,
+    corenlp_dir,
+    build_dir,
+    java_bin="java",
+    config=None,
+    error_path=None,
+    log_path=None,
+):
     """Run the compiled Stanford OpenIE bridge over prepared sentences."""
     config = config or OpenIERunConfig()
     input_path = Path(input_path).resolve()
@@ -265,9 +286,9 @@ def run_stanford_openie(
 
 
 def read_openie_output(
-    output_path: str | Path,
-    sentences: pd.DataFrame,
-) -> pd.DataFrame:
+    output_path,
+    sentences,
+):
     """Attach song and sentence provenance to raw Stanford OpenIE triples."""
     output_path = Path(output_path)
     if not output_path.exists() or output_path.stat().st_size == 0:
@@ -294,17 +315,21 @@ def read_openie_output(
             "repeat_count",
         ]
     ]
-    triples = triples.merge(provenance, on="sentence_id", how="left", validate="many_to_one")
+    triples = triples.merge(
+        provenance, on="sentence_id", how="left", validate="many_to_one"
+    )
     triples["confidence"] = pd.to_numeric(triples["confidence"], errors="coerce")
-    triples["is_question"] = triples["sentence_text"].fillna("").str.contains(QUESTION_RE)
+    triples["is_question"] = (
+        triples["sentence_text"].fillna("").str.contains(QUESTION_RE)
+    )
     triples["negated"] = triples["sentence_text"].fillna("").str.contains(NEGATION_RE)
     return triples
 
 
 def filter_and_collapse_triples(
-    raw_triples: pd.DataFrame,
-    config: TripleFilterConfig | None = None,
-) -> tuple[pd.DataFrame, dict[str, int | float]]:
+    raw_triples,
+    config=None,
+):
     """Quality-filter OpenIE rows and collapse repeated chorus extractions."""
     config = config or TripleFilterConfig()
     if raw_triples.empty:
@@ -312,10 +337,16 @@ def filter_and_collapse_triples(
 
     working = raw_triples.copy()
     working["subject_text"] = (
-        working["subject_lemma"].replace("", pd.NA).fillna(working["subject"]).astype(str)
+        working["subject_lemma"]
+        .replace("", pd.NA)
+        .fillna(working["subject"])
+        .astype(str)
     )
     working["relation_text"] = (
-        working["relation_lemma"].replace("", pd.NA).fillna(working["relation"]).astype(str)
+        working["relation_lemma"]
+        .replace("", pd.NA)
+        .fillna(working["relation"])
+        .astype(str)
     )
     working["object_text"] = (
         working["object_lemma"].replace("", pd.NA).fillna(working["object"]).astype(str)
@@ -334,7 +365,9 @@ def filter_and_collapse_triples(
         ("relation_text", config.max_relation_tokens, "relation_length"),
         ("object_text", config.max_object_tokens, "object_length"),
     ]:
-        token_counts = working[column].map(lambda value: len(TOKEN_RE.findall(str(value))))
+        token_counts = working[column].map(
+            lambda value: len(TOKEN_RE.findall(str(value)))
+        )
         reasons = reasons.mask(
             reasons.eq("") & ((token_counts == 0) | (token_counts > maximum)),
             reason,
@@ -354,7 +387,9 @@ def filter_and_collapse_triples(
         reasons = reasons.mask(reasons.eq("") & working["is_question"], "question")
     if config.drop_both_pronoun_arguments:
         both_pronouns = working["subject_is_pronoun"] & working["object_is_pronoun"]
-        reasons = reasons.mask(reasons.eq("") & both_pronouns, "both_arguments_pronouns")
+        reasons = reasons.mask(
+            reasons.eq("") & both_pronouns, "both_arguments_pronouns"
+        )
 
     working["rejection_reason"] = reasons
     accepted = working[working["rejection_reason"].eq("")].copy()
@@ -372,7 +407,9 @@ def filter_and_collapse_triples(
         & accepted["object_key"].ne("")
         & accepted["relation_key"].ne("")
     )
-    working.loc[accepted.index[~valid_keys], "rejection_reason"] = "empty_normalized_phrase"
+    working.loc[
+        accepted.index[~valid_keys], "rejection_reason"
+    ] = "empty_normalized_phrase"
     accepted = accepted[valid_keys].copy()
 
     group_columns = ["doc_id", "subject_key", "relation_key", "object_key"]
@@ -401,7 +438,9 @@ def filter_and_collapse_triples(
                 "evidence_sentences": " || ".join(
                     dict.fromkeys(group["sentence_text"].astype(str))
                 ),
-                "sentence_ids": ",".join(dict.fromkeys(group["sentence_id"].astype(str))),
+                "sentence_ids": ",".join(
+                    dict.fromkeys(group["sentence_id"].astype(str))
+                ),
             }
         )
     collapsed = pd.DataFrame(rows)
@@ -426,8 +465,10 @@ def filter_and_collapse_triples(
     else:
         collapsed = pd.DataFrame(columns=ACCEPTED_TRIPLE_COLUMNS)
 
-    rejected_counts = working.loc[working["rejection_reason"].ne(""), "rejection_reason"].value_counts()
-    report: dict[str, int | float] = {
+    rejected_counts = working.loc[
+        working["rejection_reason"].ne(""), "rejection_reason"
+    ].value_counts()
+    report = {
         "raw_triples": int(len(working)),
         "accepted_extractions": int(len(accepted)),
         "collapsed_triples": int(len(collapsed)),
@@ -440,15 +481,15 @@ def filter_and_collapse_triples(
 
 
 def build_narrative_graph(
-    triples: pd.DataFrame,
-) -> tuple[nx.MultiDiGraph, pd.DataFrame, pd.DataFrame]:
+    triples,
+):
     """Build a heterogeneous artist-song-entity narrative graph."""
     graph = nx.MultiDiGraph(project="StanLyric", graph_type="lyric_narrative")
     if triples.empty:
         return graph, pd.DataFrame(), pd.DataFrame()
 
-    relational_edges: dict[tuple[str, str, str], dict] = {}
-    mentioned_entities: dict[tuple[str, str], dict] = {}
+    relational_edges = {}
+    mentioned_entities = {}
     song_rows = triples[["doc_id", "title", "artist"]].drop_duplicates()
 
     for song in song_rows.itertuples(index=False):
@@ -556,7 +597,10 @@ def build_narrative_graph(
         )
 
     nodes = pd.DataFrame(
-        [{"node_id": node_id, **attributes} for node_id, attributes in graph.nodes(data=True)]
+        [
+            {"node_id": node_id, **attributes}
+            for node_id, attributes in graph.nodes(data=True)
+        ]
     )
     edges = pd.DataFrame(
         [
@@ -569,17 +613,17 @@ def build_narrative_graph(
 
 def save_narrative_graph_artifacts(
     *,
-    output_dir: str | Path,
-    sentences: pd.DataFrame,
-    raw_triples: pd.DataFrame,
-    accepted_triples: pd.DataFrame,
-    graph: nx.MultiDiGraph,
-    nodes: pd.DataFrame,
-    edges: pd.DataFrame,
-    extraction_report: dict[str, int | float],
-    sentence_config: LyricSentenceConfig,
-    filter_config: TripleFilterConfig,
-) -> dict[str, Path]:
+    output_dir,
+    sentences,
+    raw_triples,
+    accepted_triples,
+    graph,
+    nodes,
+    edges,
+    extraction_report,
+    sentence_config,
+    filter_config,
+):
     """Persist tabular, GraphML, and browser-friendly JSON graph artifacts."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -636,9 +680,9 @@ def save_narrative_graph_artifacts(
 
 
 def select_songs(
-    corpus: pd.DataFrame,
-    identities: Sequence[tuple[str, str]],
-) -> pd.DataFrame:
+    corpus,
+    identities,
+):
     """Select unique artist-title identities while preserving requested order."""
     rows = []
     for artist, title in identities:
@@ -656,7 +700,7 @@ def select_songs(
     return pd.DataFrame(rows).reset_index(drop=True)
 
 
-def entity_key(text: str, doc_id: str) -> str:
+def entity_key(text, doc_id):
     phrase = _phrase_key(text)
     tokens = phrase.split()
     if not tokens:
@@ -672,16 +716,16 @@ def entity_key(text: str, doc_id: str) -> str:
 
 
 def stable_triple_id(
-    doc_id: str,
-    subject_key: str,
-    relation_key: str,
-    object_key: str,
-) -> str:
+    doc_id,
+    subject_key,
+    relation_key,
+    object_key,
+):
     value = "\x1f".join([doc_id, subject_key, relation_key, object_key])
     return f"triple:{hashlib.sha1(value.encode('utf-8')).hexdigest()}"
 
 
-def initialize_narrative_graph_database(path: str | Path) -> sqlite3.Connection:
+def initialize_narrative_graph_database(path):
     """Create a disk-backed graph database suitable for corpus-scale output."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -732,18 +776,18 @@ def initialize_narrative_graph_database(path: str | Path) -> sqlite3.Connection:
 
 
 def ingest_narrative_graph_batch(
-    connection: sqlite3.Connection,
-    songs: pd.DataFrame,
-    triples: pd.DataFrame,
-) -> None:
+    connection,
+    songs,
+    triples,
+):
     """Idempotently add a song batch and its accepted relations to SQLite."""
     required_song_columns = {"doc_id", "title", "artist"}
     missing = required_song_columns - set(songs.columns)
     if missing:
         raise ValueError(f"Song batch is missing columns: {sorted(missing)}")
 
-    node_rows: dict[str, tuple] = {}
-    edge_rows: dict[str, tuple] = {}
+    node_rows = {}
+    edge_rows = {}
     for song in songs.itertuples(index=False):
         doc_id = str(song.doc_id)
         title = str(song.title)
@@ -774,7 +818,7 @@ def ingest_narrative_graph_batch(
             1,
         )
 
-    mention_weights: dict[tuple[str, str], int] = {}
+    mention_weights = {}
     for row in triples.itertuples(index=False):
         source = f"entity:{row.subject_key}"
         target = f"entity:{row.object_key}"
@@ -869,10 +913,10 @@ def ingest_narrative_graph_batch(
 
 
 def export_narrative_graph_database(
-    connection: sqlite3.Connection,
-    output_dir: str | Path,
-    chunk_size: int = 100_000,
-) -> dict[str, Path]:
+    connection,
+    output_dir,
+    chunk_size=100_000,
+):
     """Export SQLite graph tables to compact Parquet without loading them all."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -927,11 +971,15 @@ def export_narrative_graph_database(
 
 
 def narrative_graph_database_counts(
-    connection: sqlite3.Connection,
-) -> dict[str, int]:
+    connection,
+):
     counts = {
-        "graph_nodes": int(connection.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]),
-        "graph_edges": int(connection.execute("SELECT COUNT(*) FROM edges").fetchone()[0]),
+        "graph_nodes": int(
+            connection.execute("SELECT COUNT(*) FROM nodes").fetchone()[0]
+        ),
+        "graph_edges": int(
+            connection.execute("SELECT COUNT(*) FROM edges").fetchone()[0]
+        ),
     }
     for edge_type, count in connection.execute(
         "SELECT edge_type, COUNT(*) FROM edges GROUP BY edge_type"
@@ -945,12 +993,12 @@ def narrative_graph_database_counts(
 
 
 def _export_sqlite_query_to_parquet(
-    connection: sqlite3.Connection,
-    query: str,
-    path: Path,
-    schema: pa.Schema,
-    chunk_size: int,
-) -> None:
+    connection,
+    query,
+    path,
+    schema,
+    chunk_size,
+):
     temporary = path.with_suffix(path.suffix + ".tmp")
     writer = pq.ParquetWriter(temporary, schema=schema, compression="zstd")
     try:
@@ -968,9 +1016,9 @@ def _export_sqlite_query_to_parquet(
 
 
 def _song_sentence_candidates(
-    lyrics: str,
-    config: LyricSentenceConfig,
-) -> list[dict]:
+    lyrics,
+    config,
+):
     blocks = re.split(r"\n\s*\n", str(lyrics).replace("\r\n", "\n").replace("\r", "\n"))
     candidates = []
     absolute_line = 0
@@ -988,7 +1036,7 @@ def _song_sentence_candidates(
                 (absolute_line, piece)
                 for piece in _split_long_text(line, config.max_chars)
             )
-        current: list[tuple[int, str]] = []
+        current = []
         for line_number, line in lines:
             prospective = " ".join([item[1] for item in current] + [line])
             if current and (
@@ -997,7 +1045,10 @@ def _song_sentence_candidates(
                 _append_candidate(candidates, current, stanza_index, config)
                 current = []
             current.append((line_number, line))
-            if re.search(r"[.!?]\s*$", line) and len(TOKEN_RE.findall(prospective)) >= config.min_tokens:
+            if (
+                re.search(r"[.!?]\s*$", line)
+                and len(TOKEN_RE.findall(prospective)) >= config.min_tokens
+            ):
                 _append_candidate(candidates, current, stanza_index, config)
                 current = []
         _append_candidate(candidates, current, stanza_index, config)
@@ -1005,11 +1056,11 @@ def _song_sentence_candidates(
 
 
 def _append_candidate(
-    candidates: list[dict],
-    lines: list[tuple[int, str]],
-    stanza_index: int,
-    config: LyricSentenceConfig,
-) -> None:
+    candidates,
+    lines,
+    stanza_index,
+    config,
+):
     if not lines:
         return
     text = " ".join(line for _, line in lines)
@@ -1027,12 +1078,12 @@ def _append_candidate(
     )
 
 
-def _split_long_text(text: str, max_chars: int) -> list[str]:
+def _split_long_text(text, max_chars):
     if len(text) <= max_chars:
         return [text]
 
     sentence_fragments = re.split(r"(?<=[.!?])\s+", text)
-    pieces: list[str] = []
+    pieces = []
     current = ""
     for fragment in sentence_fragments:
         if len(fragment) <= max_chars:
@@ -1070,11 +1121,11 @@ def _split_long_text(text: str, max_chars: int) -> list[str]:
     return pieces
 
 
-def _sentence_key(text: str) -> str:
+def _sentence_key(text):
     return normalize_song_component(text)
 
 
-def _phrase_key(text: str) -> str:
+def _phrase_key(text):
     phrase = normalize_song_component(text)
     tokens = phrase.split()
     while tokens and tokens[0] in DETERMINERS:
@@ -1082,12 +1133,12 @@ def _phrase_key(text: str) -> str:
     return " ".join(tokens)
 
 
-def _is_pronoun_only(text: str) -> bool:
+def _is_pronoun_only(text):
     tokens = set(_phrase_key(text).split())
     return bool(tokens) and tokens <= (FIRST_PERSON | SECOND_PERSON | THIRD_PERSON)
 
 
-def _entity_type(key: str) -> str:
+def _entity_type(key):
     if key.endswith("::narrator"):
         return "narrator"
     if key.endswith("::addressee"):
@@ -1097,7 +1148,7 @@ def _entity_type(key: str) -> str:
     return "entity"
 
 
-def _entity_label(text: str, key: str, title: str) -> str:
+def _entity_label(text, key, title):
     node_type = _entity_type(key)
     if node_type == "narrator":
         return f"Narrator ({title})"
@@ -1108,7 +1159,7 @@ def _entity_label(text: str, key: str, title: str) -> str:
     return str(text)
 
 
-def _empty_filter_report() -> dict[str, int | float]:
+def _empty_filter_report():
     return {
         "raw_triples": 0,
         "accepted_extractions": 0,
@@ -1118,7 +1169,7 @@ def _empty_filter_report() -> dict[str, int | float]:
     }
 
 
-def _json_records(frame: pd.DataFrame) -> list[dict]:
+def _json_records(frame):
     if frame.empty:
         return []
     return json.loads(frame.to_json(orient="records"))

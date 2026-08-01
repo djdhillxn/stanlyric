@@ -1,13 +1,10 @@
 """Community detection over dense song embeddings."""
 
-from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -22,38 +19,50 @@ from src.cohere_embeddings import (
     part_metadata_path,
     part_npz_path,
 )
+from src.records import SimpleRecord, asdict
 
 
-@dataclass(frozen=True)
-class EmbeddingKNNGraphConfig:
+class EmbeddingKNNGraphConfig(SimpleRecord):
     """Controls sparse graph construction from dense song embeddings."""
 
-    n_neighbors: int = 30
-    metric: str = "cosine"
-    symmetrize: str = "mutual"
-    min_similarity: float = 0.0
-    normalize_vectors: bool = True
-    n_jobs: int = -1
+    _fields = (
+        "n_neighbors",
+        "metric",
+        "symmetrize",
+        "min_similarity",
+        "normalize_vectors",
+        "n_jobs",
+    )
+    _defaults = {
+        "n_neighbors": 30,
+        "metric": "cosine",
+        "symmetrize": "mutual",
+        "min_similarity": 0.0,
+        "normalize_vectors": True,
+        "n_jobs": -1,
+    }
 
 
-@dataclass(frozen=True)
-class LeidenCommunityConfig:
+class LeidenCommunityConfig(SimpleRecord):
     """Controls Leiden community detection on the embedding kNN graph."""
 
-    resolution: float = 1.0
-    random_state: int = 42
-    n_iterations: int = -1
-    partition: str = "rb_configuration"
+    _fields = ("resolution", "random_state", "n_iterations", "partition")
+    _defaults = {
+        "resolution": 1.0,
+        "random_state": 42,
+        "n_iterations": -1,
+        "partition": "rb_configuration",
+    }
 
 
-def utc_now_iso() -> str:
+def utc_now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def load_embedding_artifacts(
-    embedding_dir: str | Path,
-    mmap_mode: str | None = "r",
-) -> tuple[pd.DataFrame, np.ndarray, dict[str, Any] | None]:
+    embedding_dir,
+    mmap_mode="r",
+):
     """Load the final embedding matrix and row-aligned song index."""
     embedding_dir = Path(embedding_dir)
     matrix_path = final_embedding_matrix_path(embedding_dir)
@@ -76,11 +85,11 @@ def load_embedding_artifacts(
 
 
 def load_completed_embedding_parts(
-    embedding_dir: str | Path,
+    embedding_dir,
     *,
-    max_rows: int | None = None,
-    max_parts: int | None = None,
-) -> tuple[pd.DataFrame, np.ndarray, dict[str, Any] | None]:
+    max_rows=None,
+    max_parts=None,
+):
     """Load a row-aligned subset from completed embedding checkpoints.
 
     This supports exploratory analysis while extraction is still running. Only
@@ -100,10 +109,10 @@ def load_completed_embedding_parts(
             f"No completed embedding checkpoint parts found under {embedding_dir}."
         )
 
-    metadata_frames: list[pd.DataFrame] = []
-    embedding_matrices: list[np.ndarray] = []
+    metadata_frames = []
+    embedding_matrices = []
     remaining = max_rows
-    dimension: int | None = None
+    dimension = None
 
     for part_index in part_indices:
         metadata = _read_parquet(part_metadata_path(embedding_dir, part_index))
@@ -126,7 +135,9 @@ def load_completed_embedding_parts(
                 f"Part {part_index} has dimension {matrix.shape[1]}, expected {dimension}."
             )
 
-        rows_to_take = len(metadata) if remaining is None else min(len(metadata), remaining)
+        rows_to_take = (
+            len(metadata) if remaining is None else min(len(metadata), remaining)
+        )
         if rows_to_take:
             metadata_frames.append(metadata.iloc[:rows_to_take].copy())
             embedding_matrices.append(matrix[:rows_to_take].copy())
@@ -151,9 +162,9 @@ def load_completed_embedding_parts(
 
 
 def prepare_embedding_matrix(
-    embeddings: np.ndarray,
-    config: EmbeddingKNNGraphConfig | None = None,
-) -> np.ndarray:
+    embeddings,
+    config=None,
+):
     """Return an in-memory float32 matrix ready for nearest-neighbor search."""
     config = config or EmbeddingKNNGraphConfig()
     matrix = np.asarray(embeddings, dtype=np.float32)
@@ -165,10 +176,10 @@ def prepare_embedding_matrix(
 
 
 def build_knn_edge_frame(
-    embeddings: np.ndarray,
-    index: pd.DataFrame,
-    config: EmbeddingKNNGraphConfig | None = None,
-) -> pd.DataFrame:
+    embeddings,
+    index,
+    config=None,
+):
     """Build a weighted undirected kNN edge list from song embeddings."""
     config = config or EmbeddingKNNGraphConfig()
     if config.n_neighbors < 1:
@@ -192,7 +203,9 @@ def build_knn_edge_frame(
     source_rows = []
     target_rows = []
     distance_rows = []
-    for source_index, (row_neighbors, row_distances) in enumerate(zip(neighbors, distances)):
+    for source_index, (row_neighbors, row_distances) in enumerate(
+        zip(neighbors, distances)
+    ):
         kept = 0
         for target_index, distance in zip(row_neighbors, row_distances):
             if source_index == target_index:
@@ -232,14 +245,11 @@ def build_knn_edge_frame(
         directed["source_row_directed"],
         directed["target_row_directed"],
     )
-    grouped = (
-        directed.groupby(["source_row", "target_row"], as_index=False)
-        .agg(
-            weight=("similarity", "mean"),
-            max_similarity=("similarity", "max"),
-            min_distance=("distance", "min"),
-            directed_edge_count=("similarity", "size"),
-        )
+    grouped = directed.groupby(["source_row", "target_row"], as_index=False).agg(
+        weight=("similarity", "mean"),
+        max_similarity=("similarity", "max"),
+        min_distance=("distance", "min"),
+        directed_edge_count=("similarity", "size"),
     )
     if config.symmetrize == "mutual":
         grouped = grouped[grouped["directed_edge_count"] >= 2].copy()
@@ -265,7 +275,7 @@ def build_knn_edge_frame(
     ].reset_index(drop=True)
 
 
-def build_igraph(index: pd.DataFrame, edges: pd.DataFrame) -> Any:
+def build_igraph(index, edges):
     """Build a weighted igraph object from a row-indexed edge list."""
     try:
         import igraph as ig
@@ -287,9 +297,9 @@ def build_igraph(index: pd.DataFrame, edges: pd.DataFrame) -> Any:
 
 
 def run_leiden_communities(
-    graph: Any,
-    config: LeidenCommunityConfig | None = None,
-) -> tuple[np.ndarray, dict[str, Any]]:
+    graph,
+    config=None,
+):
     """Run weighted Leiden community detection and return membership plus metrics."""
     config = config or LeidenCommunityConfig()
     try:
@@ -306,10 +316,11 @@ def run_leiden_communities(
     }
     if config.partition not in partition_types:
         raise ValueError(
-            "Unsupported partition. Choose one of: " + ", ".join(sorted(partition_types))
+            "Unsupported partition. Choose one of: "
+            + ", ".join(sorted(partition_types))
         )
 
-    kwargs: dict[str, Any] = {
+    kwargs = {
         "weights": "weight",
         "n_iterations": config.n_iterations,
         "seed": config.random_state,
@@ -333,7 +344,7 @@ def run_leiden_communities(
     return membership, metrics
 
 
-def membership_frame(index: pd.DataFrame, membership: np.ndarray) -> pd.DataFrame:
+def membership_frame(index, membership):
     """Return song metadata with row-aligned community assignments."""
     if len(index) != len(membership):
         raise ValueError("Index rows and membership length do not match.")
@@ -356,12 +367,12 @@ def membership_frame(index: pd.DataFrame, membership: np.ndarray) -> pd.DataFram
 
 
 def community_summary_frame(
-    membership: pd.DataFrame,
-    edges: pd.DataFrame,
-    embeddings: np.ndarray,
-    top_songs: int = 8,
-    top_artists: int = 8,
-) -> pd.DataFrame:
+    membership,
+    edges,
+    embeddings,
+    top_songs=8,
+    top_artists=8,
+):
     """Summarize sizes, graph density, artists, and representative songs."""
     row_to_community = membership.set_index("embedding_row")["community_id"].to_dict()
     edge_work = edges.copy()
@@ -388,7 +399,9 @@ def community_summary_frame(
             _format_song_row(group.iloc[int(position)])
             for position in representative_order
         ]
-        artist_counts = group["artist"].fillna("").astype(str).value_counts().head(top_artists)
+        artist_counts = (
+            group["artist"].fillna("").astype(str).value_counts().head(top_artists)
+        )
         internal_edge_count = int(
             internal_stats.loc[community_id, "internal_edges"]
             if community_id in internal_stats.index
@@ -402,7 +415,9 @@ def community_summary_frame(
                 "community_size": int(len(group)),
                 "internal_edges": internal_edge_count,
                 "internal_density": (
-                    float(internal_edge_count / possible_edges) if possible_edges else 0.0
+                    float(internal_edge_count / possible_edges)
+                    if possible_edges
+                    else 0.0
                 ),
                 "mean_internal_weight": (
                     float(internal_stats.loc[community_id, "mean_internal_weight"])
@@ -410,18 +425,24 @@ def community_summary_frame(
                     else math.nan
                 ),
                 "top_artists": "; ".join(
-                    f"{artist} ({count})" for artist, count in artist_counts.items() if artist
+                    f"{artist} ({count})"
+                    for artist, count in artist_counts.items()
+                    if artist
                 ),
                 "representative_songs": "; ".join(representative_songs),
             }
         )
-    return pd.DataFrame(rows).sort_values(
-        ["community_rank", "community_id"],
-        kind="stable",
-    ).reset_index(drop=True)
+    return (
+        pd.DataFrame(rows)
+        .sort_values(
+            ["community_rank", "community_id"],
+            kind="stable",
+        )
+        .reset_index(drop=True)
+    )
 
 
-def community_graph_edge_frame(membership: pd.DataFrame, edges: pd.DataFrame) -> pd.DataFrame:
+def community_graph_edge_frame(membership, edges):
     """Aggregate song-level edges into a smaller community-level graph."""
     row_to_community = membership.set_index("embedding_row")["community_id"].to_dict()
     row_to_rank = membership.set_index("embedding_row")["community_rank"].to_dict()
@@ -481,19 +502,19 @@ def community_graph_edge_frame(membership: pd.DataFrame, edges: pd.DataFrame) ->
 
 
 def save_embedding_community_artifacts(
-    output_dir: str | Path,
+    output_dir,
     *,
-    edges: pd.DataFrame,
-    membership: pd.DataFrame,
-    summary: pd.DataFrame,
-    community_edges: pd.DataFrame,
-    graph_metrics: dict[str, Any],
-    knn_config: EmbeddingKNNGraphConfig,
-    leiden_config: LeidenCommunityConfig,
-    embedding_dir: str | Path,
-    embedding_manifest: dict[str, Any] | None,
-    write_song_graphml: bool = False,
-) -> dict[str, Path]:
+    edges,
+    membership,
+    summary,
+    community_edges,
+    graph_metrics,
+    knn_config,
+    leiden_config,
+    embedding_dir,
+    embedding_manifest,
+    write_song_graphml=False,
+):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = {
@@ -538,10 +559,10 @@ def save_embedding_community_artifacts(
 
 
 def write_community_graphml(
-    summary: pd.DataFrame,
-    community_edges: pd.DataFrame,
-    output_path: str | Path,
-) -> Path:
+    summary,
+    community_edges,
+    output_path,
+):
     try:
         import igraph as ig
     except ImportError as exc:
@@ -583,7 +604,7 @@ def write_community_graphml(
     return output_path
 
 
-def _format_song_row(row: pd.Series) -> str:
+def _format_song_row(row):
     title = str(row.get("title", "")).strip()
     artist = str(row.get("artist", "")).strip()
     if title and artist:
@@ -591,7 +612,7 @@ def _format_song_row(row: pd.Series) -> str:
     return title or artist or str(row.get("doc_id", ""))
 
 
-def _write_parquet(df: pd.DataFrame, path: str | Path) -> None:
+def _write_parquet(df, path):
     try:
         import pyarrow as pa
         import pyarrow.parquet as pq
@@ -604,7 +625,7 @@ def _write_parquet(df: pd.DataFrame, path: str | Path) -> None:
     pq.write_table(table, path)
 
 
-def _read_parquet(path: str | Path) -> pd.DataFrame:
+def _read_parquet(path):
     try:
         import pyarrow.parquet as pq
     except ImportError as exc:

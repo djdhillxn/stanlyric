@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Explain Leiden song communities with lyrics, embeddings, graph metrics, and NMF."""
 
-from __future__ import annotations
 
 import argparse
 from pathlib import Path
@@ -17,7 +16,7 @@ from src.community_interpretability import (
 from src.data import load_corpus
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", default="data/processed/corpus.parquet")
     parser.add_argument(
@@ -51,7 +50,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
+def main():
     args = parse_args()
     config = CommunityInterpretabilityConfig(
         max_features=args.max_features,

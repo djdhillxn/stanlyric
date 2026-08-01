@@ -10,7 +10,6 @@ development, pass --include-full-lyrics to enable matched snippets and collapsib
 Output filenames are tagged with ``_with_lyrics`` or ``_without_lyrics``.
 """
 
-from __future__ import annotations
 
 import argparse
 import json
@@ -19,22 +18,29 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
 
-LYRIC_COLUMNS = ["lyrics", "lyric", "song_lyrics", "clean_lyrics", "text", "body", "content"]
+LYRIC_COLUMNS = [
+    "lyrics",
+    "lyric",
+    "song_lyrics",
+    "clean_lyrics",
+    "text",
+    "body",
+    "content",
+]
 TITLE_COLUMNS = ["title", "song", "song_title", "track", "track_name", "name"]
 ARTIST_COLUMNS = ["artist", "artist_name", "singer", "performer", "band"]
 SOURCE_COLUMNS = ["source", "dataset", "path", "file", "filename", "url", "source_path"]
 OUTPUT_VARIANTS = ("with_lyrics", "without_lyrics")
 
 
-def canonical(name: str) -> str:
+def canonical(name):
     return re.sub(r"[^a-z0-9]+", "_", str(name).lower()).strip("_")
 
 
-def infer_column(df: pd.DataFrame, candidates: list[str]) -> str | None:
+def infer_column(df, candidates):
     lookup = {canonical(col): col for col in df.columns}
     for candidate in candidates:
         if candidate in lookup:
@@ -46,7 +52,7 @@ def infer_column(df: pd.DataFrame, candidates: list[str]) -> str | None:
     return None
 
 
-def variant_output_path(path: Path, include_full_lyrics: bool) -> Path:
+def variant_output_path(path, include_full_lyrics):
     """Add an explicit lyrics-content tag to a JSON output filename."""
     suffix = path.suffix or ".json"
     stem = path.stem if path.suffix else path.name
@@ -59,7 +65,7 @@ def variant_output_path(path: Path, include_full_lyrics: bool) -> Path:
     return path.with_name(f"{stem}_{variant}{suffix}")
 
 
-def read_any(path: Path) -> pd.DataFrame:
+def read_any(path):
     suffix = path.suffix.lower()
     if suffix in {".parquet", ".pq"}:
         return pd.read_parquet(path)
@@ -83,16 +89,11 @@ def read_any(path: Path) -> pd.DataFrame:
     raise ValueError(f"Unsupported input file type: {path}")
 
 
-def normalize_text(text: Any) -> str:
-    return (
-        str(text or "")
-        .lower()
-        .replace("’", "")
-        .replace("'", "")
-    )
+def normalize_text(text):
+    return str(text or "").lower().replace("’", "").replace("'", "")
 
 
-def tokenize(text: Any) -> list[str]:
+def tokenize(text):
     normalized = normalize_text(text)
     normalized = re.sub(r"[^a-z0-9\s]+", " ", normalized)
     normalized = re.sub(r"\s+", " ", normalized).strip()
@@ -100,13 +101,15 @@ def tokenize(text: Any) -> list[str]:
 
 
 def to_records(
-    df: pd.DataFrame,
-    max_docs: int | None = None,
-    min_lyric_chars: int = 80,
-) -> pd.DataFrame:
+    df,
+    max_docs=None,
+    min_lyric_chars=80,
+):
     lyric_col = infer_column(df, LYRIC_COLUMNS)
     if lyric_col is None:
-        raise ValueError(f"Could not infer lyrics column. Available columns: {list(df.columns)}")
+        raise ValueError(
+            f"Could not infer lyrics column. Available columns: {list(df.columns)}"
+        )
     title_col = infer_column(df, TITLE_COLUMNS)
     artist_col = infer_column(df, ARTIST_COLUMNS)
     source_col = infer_column(df, SOURCE_COLUMNS)
@@ -130,7 +133,7 @@ def to_records(
     return corpus
 
 
-def build_index(corpus: pd.DataFrame, *, k1: float, b: float, epsilon: float) -> dict[str, Any]:
+def build_index(corpus, *, k1, b, epsilon):
     tokenized = [tokenize(text) for text in corpus["lyrics"].tolist()]
     doc_lens = [len(tokens) for tokens in tokenized]
     corpus_size = len(tokenized)
@@ -139,12 +142,12 @@ def build_index(corpus: pd.DataFrame, *, k1: float, b: float, epsilon: float) ->
     avgdl = sum(doc_lens) / corpus_size
 
     term_freqs = [Counter(tokens) for tokens in tokenized]
-    df_counts: dict[str, int] = defaultdict(int)
+    df_counts = defaultdict(int)
     for freqs in term_freqs:
         for term in freqs:
             df_counts[term] += 1
 
-    idf: dict[str, float] = {}
+    idf = {}
     idf_sum = 0.0
     negative_terms = []
     for term, freq in df_counts.items():
@@ -158,7 +161,7 @@ def build_index(corpus: pd.DataFrame, *, k1: float, b: float, epsilon: float) ->
     for term in negative_terms:
         idf[term] = floor
 
-    postings: dict[str, list[list[int]]] = defaultdict(list)
+    postings = defaultdict(list)
     for doc_index, freqs in enumerate(term_freqs):
         for term, tf in freqs.items():
             postings[term].append([doc_index, int(tf)])
@@ -176,7 +179,7 @@ def build_index(corpus: pd.DataFrame, *, k1: float, b: float, epsilon: float) ->
     }
 
 
-def read_metrics(path: Path) -> dict[str, Any] | list[dict[str, Any]]:
+def read_metrics(path):
     suffix = path.suffix.lower()
     if suffix in {".json"}:
         with path.open("r", encoding="utf-8") as handle:
@@ -189,7 +192,7 @@ def read_metrics(path: Path) -> dict[str, Any] | list[dict[str, Any]]:
     raise ValueError(f"Unsupported metrics file type: {path}")
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--corpus",
@@ -240,7 +243,9 @@ def main() -> None:
     output_path = variant_output_path(args.output, args.include_full_lyrics)
 
     raw = read_any(args.corpus)
-    corpus = to_records(raw, max_docs=args.max_docs, min_lyric_chars=args.min_lyric_chars)
+    corpus = to_records(
+        raw, max_docs=args.max_docs, min_lyric_chars=args.min_lyric_chars
+    )
     index = build_index(corpus, k1=args.k1, b=args.b, epsilon=args.epsilon)
 
     docs = []

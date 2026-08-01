@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build a stable Region-Community-Neighborhood CPM hierarchy."""
 
-from __future__ import annotations
 
 import argparse
 from pathlib import Path
@@ -18,7 +17,7 @@ from src.hierarchical_communities import (
 )
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--embedding-dir",
@@ -56,7 +55,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
+def main():
     args = parse_args()
     config = CPMHierarchyConfig()
     interpretability_config = CommunityInterpretabilityConfig(
@@ -77,7 +76,9 @@ def main() -> None:
     corpus = load_corpus(args.corpus)
     edges = pq.read_table(args.edges).to_pandas()
     baseline_path = Path(args.baseline_membership)
-    baseline = pq.read_table(baseline_path).to_pandas() if baseline_path.exists() else None
+    baseline = (
+        pq.read_table(baseline_path).to_pandas() if baseline_path.exists() else None
+    )
     graph = build_igraph(song_index, edges)
     print(
         f"Inputs: {len(song_index):,} songs, {embeddings.shape[1]:,} dimensions, "

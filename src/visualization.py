@@ -1,6 +1,5 @@
 """Notebook-friendly visualizations for StanLyric retrieval."""
 
-from __future__ import annotations
 
 from pathlib import Path
 
@@ -8,7 +7,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
-def plot_top_scores(results: pd.DataFrame, title: str = "Top BM25 matches", save_path: str | Path | None = None):
+def plot_top_scores(results, title="Top BM25 matches", save_path=None):
     """Plot top retrieved songs by BM25 score.
 
     This is useful because it shows whether the top candidate is clearly separated or
@@ -38,12 +37,16 @@ def plot_top_scores(results: pd.DataFrame, title: str = "Top BM25 matches", save
     return fig, ax
 
 
-def plot_metric_summary(metrics: pd.DataFrame, save_path: str | Path | None = None):
+def plot_metric_summary(metrics, save_path=None):
     """Plot core retrieval metrics from one evaluation run."""
     if metrics.empty:
         raise ValueError("metrics DataFrame is empty")
     row = metrics.iloc[0]
-    metric_names = [m for m in ["hit@1", "hit@3", "hit@5", "hit@10", "mrr@10", "ndcg@10"] if m in row]
+    metric_names = [
+        m
+        for m in ["hit@1", "hit@3", "hit@5", "hit@10", "mrr@10", "ndcg@10"]
+        if m in row
+    ]
     values = [float(row[m]) for m in metric_names]
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
@@ -60,13 +63,19 @@ def plot_metric_summary(metrics: pd.DataFrame, save_path: str | Path | None = No
     return fig, ax
 
 
-def plot_rank_distribution(details: pd.DataFrame, save_path: str | Path | None = None):
+def plot_rank_distribution(details, save_path=None):
     """Plot distribution of target ranks for found queries."""
     found = details[details["rank"].notna()].copy()
     if found.empty:
-        raise ValueError("No target documents were found in the evaluated top-k results")
+        raise ValueError(
+            "No target documents were found in the evaluated top-k results"
+        )
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.hist(found["rank"].astype(int), bins=range(1, int(found["rank"].max()) + 2), align="left")
+    ax.hist(
+        found["rank"].astype(int),
+        bins=range(1, int(found["rank"].max()) + 2),
+        align="left",
+    )
     ax.set_xlabel("rank of correct song")
     ax.set_ylabel("number of queries")
     ax.set_title("Distribution of correct-song ranks")

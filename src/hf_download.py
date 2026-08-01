@@ -1,14 +1,12 @@
 """Selective Hugging Face dataset discovery and download helpers."""
 
-from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional
 
 import pandas as pd
 from huggingface_hub import HfApi, hf_hub_download
 
+from src.records import SimpleRecord
 
 DEFAULT_REPO_ID = "asigalov61/Lyrics-MIDI-Dataset"
 DEFAULT_REPO_TYPE = "dataset"
@@ -43,21 +41,18 @@ HEAVY_OR_IRRELEVANT_EXTENSIONS = {
 }
 
 
-@dataclass
-class CandidateFile:
-    path: str
-    size_bytes: Optional[int]
-    score: float
-    reason: str
+class CandidateFile(SimpleRecord):
+    _fields = ("path", "size_bytes", "score", "reason")
+    _defaults = {}
 
     @property
-    def size_mb(self) -> Optional[float]:
+    def size_mb(self):
         if self.size_bytes is None:
             return None
         return self.size_bytes / (1024 * 1024)
 
 
-def list_repo_files_with_sizes(repo_id: str = DEFAULT_REPO_ID, repo_type: str = DEFAULT_REPO_TYPE):
+def list_repo_files_with_sizes(repo_id=DEFAULT_REPO_ID, repo_type=DEFAULT_REPO_TYPE):
     """Return Hugging Face repo siblings with filename and optional file size."""
     api = HfApi()
     info = api.repo_info(repo_id=repo_id, repo_type=repo_type, files_metadata=True)
@@ -65,10 +60,10 @@ def list_repo_files_with_sizes(repo_id: str = DEFAULT_REPO_ID, repo_type: str = 
 
 
 def rank_lyric_files(
-    repo_id: str = DEFAULT_REPO_ID,
-    repo_type: str = DEFAULT_REPO_TYPE,
-    max_size_mb: float = 900.0,
-) -> list[CandidateFile]:
+    repo_id=DEFAULT_REPO_ID,
+    repo_type=DEFAULT_REPO_TYPE,
+    max_size_mb=900.0,
+):
     """Rank likely lyric/metadata files while avoiding MIDI/audio/huge archives.
 
     The linked dataset is evolving, so this function uses filename heuristics instead
@@ -76,7 +71,7 @@ def rank_lyric_files(
     .mid, audio, embedding arrays, and massive archives by default.
     """
     siblings = list_repo_files_with_sizes(repo_id, repo_type)
-    candidates: list[CandidateFile] = []
+    candidates = []
 
     for sibling in siblings:
         path = sibling.rfilename
@@ -128,13 +123,15 @@ def rank_lyric_files(
                 score -= 2
 
         if score > 0:
-            candidates.append(CandidateFile(path, size, score, ", ".join(reasons) or "heuristic"))
+            candidates.append(
+                CandidateFile(path, size, score, ", ".join(reasons) or "heuristic")
+            )
 
     candidates.sort(key=lambda c: (c.score, -(c.size_bytes or 0)), reverse=True)
     return candidates
 
 
-def candidates_to_dataframe(candidates: Iterable[CandidateFile]) -> pd.DataFrame:
+def candidates_to_dataframe(candidates):
     return pd.DataFrame(
         [
             {
@@ -149,11 +146,11 @@ def candidates_to_dataframe(candidates: Iterable[CandidateFile]) -> pd.DataFrame
 
 
 def download_file(
-    filename: str,
-    repo_id: str = DEFAULT_REPO_ID,
-    repo_type: str = DEFAULT_REPO_TYPE,
-    output_dir: str | Path = "data/raw",
-) -> Path:
+    filename,
+    repo_id=DEFAULT_REPO_ID,
+    repo_type=DEFAULT_REPO_TYPE,
+    output_dir="data/raw",
+):
     """Download one selected file from Hugging Face into output_dir."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -168,20 +165,24 @@ def download_file(
 
 
 def auto_download_best_candidate(
-    repo_id: str = DEFAULT_REPO_ID,
-    repo_type: str = DEFAULT_REPO_TYPE,
-    output_dir: str | Path = "data/raw",
-    max_size_mb: float = 900.0,
-    rank: int = 0,
-) -> tuple[Path, list[CandidateFile]]:
+    repo_id=DEFAULT_REPO_ID,
+    repo_type=DEFAULT_REPO_TYPE,
+    output_dir="data/raw",
+    max_size_mb=900.0,
+    rank=0,
+):
     """Rank lyric files and download the selected candidate."""
-    candidates = rank_lyric_files(repo_id=repo_id, repo_type=repo_type, max_size_mb=max_size_mb)
+    candidates = rank_lyric_files(
+        repo_id=repo_id, repo_type=repo_type, max_size_mb=max_size_mb
+    )
     if not candidates:
         raise RuntimeError(
             "No suitable small lyric/metadata file found. Run scripts/discover_hf_files.py "
             "to inspect available files, or pass --filename manually."
         )
     if rank >= len(candidates):
-        raise IndexError(f"rank={rank} but only {len(candidates)} candidate files were found")
+        raise IndexError(
+            f"rank={rank} but only {len(candidates)} candidate files were found"
+        )
     local_path = download_file(candidates[rank].path, repo_id, repo_type, output_dir)
     return local_path, candidates

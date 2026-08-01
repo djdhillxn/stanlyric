@@ -1,12 +1,9 @@
 """Projection, diagnostics, and web export for the StanLyric embedding atlas."""
 
-from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -14,35 +11,49 @@ from sklearn.decomposition import PCA
 from sklearn.manifold import trustworthiness
 from sklearn.neighbors import NearestNeighbors
 
+from src.records import SimpleRecord, asdict
 
 WEB_SCHEMA_VERSION = 1
 COORDINATE_QUANTIZATION = 30_000
 
 
-@dataclass(frozen=True)
-class EmbeddingProjectionConfig:
+class EmbeddingProjectionConfig(SimpleRecord):
     """Controls the reproducible 3D UMAP projection and its evaluation."""
 
-    n_components: int = 3
-    n_neighbors: int = 30
-    min_dist: float = 0.12
-    metric: str = "cosine"
-    random_state: int = 42
-    n_epochs: int | None = None
-    n_jobs: int = 1
-    low_memory: bool = True
-    evaluation_sample_size: int = 2_500
-    evaluation_neighbors: int = 15
+    _fields = (
+        "n_components",
+        "n_neighbors",
+        "min_dist",
+        "metric",
+        "random_state",
+        "n_epochs",
+        "n_jobs",
+        "low_memory",
+        "evaluation_sample_size",
+        "evaluation_neighbors",
+    )
+    _defaults = {
+        "n_components": 3,
+        "n_neighbors": 30,
+        "min_dist": 0.12,
+        "metric": "cosine",
+        "random_state": 42,
+        "n_epochs": None,
+        "n_jobs": 1,
+        "low_memory": True,
+        "evaluation_sample_size": 2_500,
+        "evaluation_neighbors": 15,
+    }
 
 
-def utc_now_iso() -> str:
+def utc_now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def fit_projection_models(
-    embeddings: np.ndarray,
-    config: EmbeddingProjectionConfig | None = None,
-) -> tuple[np.ndarray, Any, np.ndarray, PCA]:
+    embeddings,
+    config=None,
+):
     """Fit 3D UMAP plus a 3D PCA baseline over the same embedding matrix."""
     config = config or EmbeddingProjectionConfig()
     matrix = np.asarray(embeddings, dtype=np.float32)
@@ -87,12 +98,12 @@ def fit_projection_models(
 
 
 def projection_diagnostics(
-    embeddings: np.ndarray,
-    umap_coordinates: np.ndarray,
-    pca_coordinates: np.ndarray,
-    pca_model: PCA,
-    config: EmbeddingProjectionConfig | None = None,
-) -> dict[str, Any]:
+    embeddings,
+    umap_coordinates,
+    pca_coordinates,
+    pca_model,
+    config=None,
+):
     """Measure local fidelity and report PCA's literal explained variance."""
     config = config or EmbeddingProjectionConfig()
     matrix = np.asarray(embeddings, dtype=np.float32)
@@ -102,7 +113,9 @@ def projection_diagnostics(
         len(matrix) == len(umap_coordinates) == len(pca_coordinates)
         and umap_coordinates.shape[1] == pca_coordinates.shape[1] == 3
     ):
-        raise ValueError("Embedding and projection row counts or dimensions do not match.")
+        raise ValueError(
+            "Embedding and projection row counts or dimensions do not match."
+        )
 
     sample_size = min(config.evaluation_sample_size, len(matrix))
     rng = np.random.default_rng(config.random_state)
@@ -164,12 +177,12 @@ def projection_diagnostics(
 
 
 def mean_neighbor_overlap(
-    original: np.ndarray,
-    projected: np.ndarray,
+    original,
+    projected,
     *,
-    n_neighbors: int,
-    original_metric: str = "cosine",
-) -> float:
+    n_neighbors,
+    original_metric="cosine",
+):
     """Return mean top-k neighbor-set overlap between original and projected spaces."""
     if n_neighbors < 1:
         raise ValueError("n_neighbors must be at least 1.")
@@ -205,11 +218,11 @@ def mean_neighbor_overlap(
 
 
 def umap_graph_edge_frame(
-    umap_model: Any,
-    index: pd.DataFrame,
+    umap_model,
+    index,
     *,
-    min_weight: float = 0.0,
-) -> pd.DataFrame:
+    min_weight=0.0,
+):
     """Convert UMAP's symmetric fuzzy neighborhood graph to an undirected edge list."""
     graph = umap_model.graph_.tocoo()
     mask = (graph.row < graph.col) & (graph.data > min_weight)
@@ -241,10 +254,10 @@ def umap_graph_edge_frame(
 
 
 def projection_frame(
-    index: pd.DataFrame,
-    coordinates: np.ndarray,
-    membership: pd.DataFrame,
-) -> pd.DataFrame:
+    index,
+    coordinates,
+    membership,
+):
     """Return row-aligned song metadata, 3D coordinates, and Leiden assignments."""
     coordinates = np.asarray(coordinates, dtype=np.float32)
     if coordinates.shape != (len(index), 3):
@@ -261,19 +274,23 @@ def projection_frame(
     frame["y"] = coordinates[:, 1]
     frame["z"] = coordinates[:, 2]
     frame["community_id"] = membership_by_row["community_id"].to_numpy(dtype=np.int32)
-    frame["community_rank"] = membership_by_row["community_rank"].to_numpy(dtype=np.int32)
-    frame["community_size"] = membership_by_row["community_size"].to_numpy(dtype=np.int32)
+    frame["community_rank"] = membership_by_row["community_rank"].to_numpy(
+        dtype=np.int32
+    )
+    frame["community_size"] = membership_by_row["community_size"].to_numpy(
+        dtype=np.int32
+    )
     return frame
 
 
 def build_web_atlas_payload(
-    projection: pd.DataFrame,
-    community_summary: pd.DataFrame,
-    graph_edges: pd.DataFrame,
-    diagnostics: dict[str, Any],
+    projection,
+    community_summary,
+    graph_edges,
+    diagnostics,
     *,
-    neighbor_count: int = 6,
-) -> dict[str, Any]:
+    neighbor_count=6,
+):
     """Build a compact static payload for the Three.js browser atlas."""
     required = {"doc_id", "title", "artist", "x", "y", "z", "community_id"}
     missing = required - set(projection.columns)
@@ -364,11 +381,11 @@ def build_web_atlas_payload(
 
 
 def strongest_neighbors(
-    edges: pd.DataFrame,
+    edges,
     *,
-    n_rows: int,
-    neighbor_count: int,
-) -> tuple[np.ndarray, np.ndarray]:
+    n_rows,
+    neighbor_count,
+):
     """Pack each node's strongest undirected graph neighbors into fixed-width arrays."""
     forward = edges[["source_row", "target_row", "weight"]].rename(
         columns={"source_row": "row", "target_row": "neighbor"}
@@ -397,12 +414,12 @@ def strongest_neighbors(
 
 
 def save_embedding_atlas_artifacts(
-    output_dir: str | Path,
+    output_dir,
     *,
-    projection: pd.DataFrame,
-    diagnostics: dict[str, Any],
-    web_payload: dict[str, Any],
-) -> dict[str, Path]:
+    projection,
+    diagnostics,
+    web_payload,
+):
     """Save analysis-friendly projection data and the compact browser payload."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -422,12 +439,14 @@ def save_embedding_atlas_artifacts(
     return paths
 
 
-def _write_parquet(df: pd.DataFrame, path: str | Path) -> None:
+def _write_parquet(df, path):
     try:
         import pyarrow as pa
         import pyarrow.parquet as pq
     except ImportError as exc:
-        raise ImportError("Writing embedding-atlas artifacts requires pyarrow.") from exc
+        raise ImportError(
+            "Writing embedding-atlas artifacts requires pyarrow."
+        ) from exc
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

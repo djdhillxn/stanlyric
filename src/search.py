@@ -1,12 +1,9 @@
 """High-level StanLyric search engine."""
 
-from __future__ import annotations
 
 import pickle
 import re
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -14,14 +11,17 @@ from tqdm.auto import tqdm
 
 from src.bm25 import BM25Config, BM25Okapi
 from src.data import load_corpus
+from src.records import SimpleRecord
 from src.text import normalize_text, tokenize, unique_preserve_order
 
 
-@dataclass
-class SearchResultConfig:
-    snippet_chars: int = 420
-    max_explanation_terms: int = 8
-    include_full_lyrics: bool = False
+class SearchResultConfig(SimpleRecord):
+    _fields = ("snippet_chars", "max_explanation_terms", "include_full_lyrics")
+    _defaults = {
+        "snippet_chars": 420,
+        "max_explanation_terms": 8,
+        "include_full_lyrics": False,
+    }
 
 
 class StanLyricSearchEngine:
@@ -34,9 +34,9 @@ class StanLyricSearchEngine:
 
     def __init__(
         self,
-        corpus: pd.DataFrame,
-        bm25_config: BM25Config | None = None,
-        result_config: SearchResultConfig | None = None,
+        corpus,
+        bm25_config=None,
+        result_config=None,
     ):
         required = {"doc_id", "title", "artist", "lyrics"}
         missing = required - set(corpus.columns)
@@ -46,19 +46,23 @@ class StanLyricSearchEngine:
         self.corpus = corpus.reset_index(drop=True).copy()
         self.bm25_config = bm25_config or BM25Config()
         self.result_config = result_config or SearchResultConfig()
-        self.tokenized_corpus = [tokenize(x) for x in tqdm(self.corpus["lyrics"], desc="Tokenizing lyrics")]
+        self.tokenized_corpus = [
+            tokenize(x) for x in tqdm(self.corpus["lyrics"], desc="Tokenizing lyrics")
+        ]
         self.bm25 = BM25Okapi(self.tokenized_corpus, config=self.bm25_config)
 
     @classmethod
     def from_corpus_path(
         cls,
-        path: str | Path,
-        bm25_config: BM25Config | None = None,
-        result_config: SearchResultConfig | None = None,
-    ) -> "StanLyricSearchEngine":
-        return cls(load_corpus(path), bm25_config=bm25_config, result_config=result_config)
+        path,
+        bm25_config=None,
+        result_config=None,
+    ):
+        return cls(
+            load_corpus(path), bm25_config=bm25_config, result_config=result_config
+        )
 
-    def save(self, path: str | Path) -> Path:
+    def save(self, path):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("wb") as f:
@@ -66,19 +70,21 @@ class StanLyricSearchEngine:
         return path
 
     @staticmethod
-    def load(path: str | Path) -> "StanLyricSearchEngine":
+    def load(path):
         with Path(path).open("rb") as f:
             return pickle.load(f)
 
     def search(
         self,
-        query: str,
-        top_k: int = 10,
-        include_full_lyrics: Optional[bool] = None,
-    ) -> pd.DataFrame:
+        query,
+        top_k=10,
+        include_full_lyrics=None,
+    ):
         """Retrieve top-k songs for a lyric fragment."""
         include_full_lyrics = (
-            self.result_config.include_full_lyrics if include_full_lyrics is None else include_full_lyrics
+            self.result_config.include_full_lyrics
+            if include_full_lyrics is None
+            else include_full_lyrics
         )
         query_tokens = tokenize(query)
         top_idx, top_scores = self.bm25.get_top_n(query_tokens, n=top_k)
@@ -87,7 +93,9 @@ class StanLyricSearchEngine:
         rows = []
         query_terms = set(query_tokens)
 
-        for rank, (idx, score, conf) in enumerate(zip(top_idx, top_scores, confidence), start=1):
+        for rank, (idx, score, conf) in enumerate(
+            zip(top_idx, top_scores, confidence), start=1
+        ):
             row = self.corpus.iloc[int(idx)]
             lyric_text = row["lyrics"]
             matched_terms = self._matched_terms(int(idx), query_terms)
@@ -100,7 +108,9 @@ class StanLyricSearchEngine:
                     "bm25_score": float(score),
                     "confidence": float(conf),
                     "score_percentile": float(_score_percentile(all_scores, score)),
-                    "matched_terms": ", ".join(matched_terms[: self.result_config.max_explanation_terms]),
+                    "matched_terms": ", ".join(
+                        matched_terms[: self.result_config.max_explanation_terms]
+                    ),
                     "snippet": self._best_snippet(lyric_text, query_terms),
                     "method": "BM25-Okapi",
                     "source": row.get("source", ""),
@@ -109,7 +119,7 @@ class StanLyricSearchEngine:
             )
         return pd.DataFrame(rows)
 
-    def explain_query(self, query: str, doc_id: str | None = None, rank: int = 1) -> dict:
+    def explain_query(self, query, doc_id=None, rank=1):
         """Return a lightweight explanation for a retrieved result.
 
         If doc_id is omitted, the top-ranked result for the query is explained.
@@ -118,7 +128,9 @@ class StanLyricSearchEngine:
         if doc_id is not None:
             candidates = results[results["doc_id"] == doc_id]
             if candidates.empty:
-                raise ValueError(f"doc_id={doc_id!r} was not in the retrieved top results")
+                raise ValueError(
+                    f"doc_id={doc_id!r} was not in the retrieved top results"
+                )
             result = candidates.iloc[0]
         else:
             result = results.iloc[rank - 1]
@@ -144,13 +156,13 @@ class StanLyricSearchEngine:
             "snippet": result["snippet"],
         }
 
-    def _matched_terms(self, doc_idx: int, query_terms: set[str]) -> list[str]:
+    def _matched_terms(self, doc_idx, query_terms):
         doc_terms = set(self.tokenized_corpus[doc_idx])
         terms = [t for t in query_terms if t in doc_terms]
         terms.sort(key=lambda t: self.bm25.idf.get(t, 0.0), reverse=True)
         return terms
 
-    def _best_snippet(self, lyric_text: str, query_terms: set[str]) -> str:
+    def _best_snippet(self, lyric_text, query_terms):
         """Find a short lyric window around the highest-overlap lines."""
         if not lyric_text:
             return ""
@@ -164,7 +176,9 @@ class StanLyricSearchEngine:
         for i, line in enumerate(lines):
             line_terms = set(tokenize(line))
             overlap = len(query_terms & line_terms)
-            rare_bonus = sum(self.bm25.idf.get(t, 0.0) for t in query_terms & line_terms)
+            rare_bonus = sum(
+                self.bm25.idf.get(t, 0.0) for t in query_terms & line_terms
+            )
             score = overlap + 0.1 * rare_bonus
             if score > best_score:
                 best_score = score
@@ -174,11 +188,13 @@ class StanLyricSearchEngine:
         end = min(len(lines), best_i + 3)
         snippet = "\n".join(lines[start:end])
         if len(snippet) > self.result_config.snippet_chars:
-            snippet = snippet[: self.result_config.snippet_chars].rsplit(" ", 1)[0] + "..."
+            snippet = (
+                snippet[: self.result_config.snippet_chars].rsplit(" ", 1)[0] + "..."
+            )
         return _highlight_terms(snippet, query_terms)
 
 
-def _scores_to_confidence(scores: np.ndarray) -> np.ndarray:
+def _scores_to_confidence(scores):
     """Convert arbitrary BM25 scores into top-k relative confidence.
 
     This is not a calibrated probability. It is a local softmax-style confidence among
@@ -195,14 +211,14 @@ def _scores_to_confidence(scores: np.ndarray) -> np.ndarray:
     return exp_scores / denom if denom > 0 else np.zeros_like(scores)
 
 
-def _score_percentile(all_scores: np.ndarray, score: float) -> float:
+def _score_percentile(all_scores, score):
     all_scores = np.asarray(all_scores)
     if all_scores.size == 0:
         return 0.0
     return float(100.0 * np.mean(all_scores <= score))
 
 
-def _highlight_terms(text: str, terms: set[str]) -> str:
+def _highlight_terms(text, terms):
     """Markdown-bold matched query terms in snippets."""
     if not terms:
         return text

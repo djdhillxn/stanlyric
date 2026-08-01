@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Discover likely lyrics/metadata files in the Hugging Face dataset repo."""
 
-from __future__ import annotations
 
 import argparse
 from pathlib import Path
@@ -28,7 +27,9 @@ def main():
         df.to_csv(args.output, index=False)
         print(f"\nSaved candidate manifest to {args.output}")
     else:
-        print("No candidates found. Try increasing --max-size-mb or inspect the repo manually.")
+        print(
+            "No candidates found. Try increasing --max-size-mb or inspect the repo manually."
+        )
 
 
 if __name__ == "__main__":

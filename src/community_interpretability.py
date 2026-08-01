@@ -1,80 +1,99 @@
 """Interpretability analysis for embedding-derived song communities."""
 
-from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 import joblib
 import numpy as np
 import pandas as pd
 from scipy.sparse import csr_matrix
-from sklearn.feature_extraction.text import CountVectorizer, ENGLISH_STOP_WORDS
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, CountVectorizer
 from sklearn.metrics import silhouette_samples
 from sklearn.preprocessing import normalize
 
+from src.records import SimpleRecord, asdict
 from src.text import normalize_text
 from src.topic_analysis import normalize_topic_weights
 from src.topic_modeling import LYRIC_STOP_WORDS
 
-
 INTERPRETABILITY_SCHEMA_VERSION = 1
 
 
-@dataclass(frozen=True)
-class CommunityInterpretabilityConfig:
+class CommunityInterpretabilityConfig(SimpleRecord):
     """Controls lexical, embedding, graph, artist, and NMF explanations."""
 
-    min_df: int = 5
-    max_df: float = 0.75
-    max_features: int = 40_000
-    ngram_range: tuple[int, int] = (1, 2)
-    top_terms: int = 12
-    min_term_song_count: int = 3
-    min_community_prevalence: float = 0.015
-    representative_songs: int = 8
-    boundary_songs: int = 8
-    top_nmf_topics: int = 5
-    silhouette_sample_size: int = 3_000
-    silhouette_min_per_community: int = 5
-    random_state: int = 42
+    _fields = (
+        "min_df",
+        "max_df",
+        "max_features",
+        "ngram_range",
+        "top_terms",
+        "min_term_song_count",
+        "min_community_prevalence",
+        "representative_songs",
+        "boundary_songs",
+        "top_nmf_topics",
+        "silhouette_sample_size",
+        "silhouette_min_per_community",
+        "random_state",
+    )
+    _defaults = {
+        "min_df": 5,
+        "max_df": 0.75,
+        "max_features": 40_000,
+        "ngram_range": (1, 2),
+        "top_terms": 12,
+        "min_term_song_count": 3,
+        "min_community_prevalence": 0.015,
+        "representative_songs": 8,
+        "boundary_songs": 8,
+        "top_nmf_topics": 5,
+        "silhouette_sample_size": 3_000,
+        "silhouette_min_per_community": 5,
+        "random_state": 42,
+    }
 
 
-@dataclass
-class CommunityInterpretabilityResult:
+class CommunityInterpretabilityResult(SimpleRecord):
     """All analysis tables plus the compact browser representation."""
 
-    community_metrics: pd.DataFrame
-    community_terms: pd.DataFrame
-    community_nmf_topics: pd.DataFrame
-    representative_songs: pd.DataFrame
-    boundary_songs: pd.DataFrame
-    web_payload: dict[str, Any]
-    run_summary: dict[str, Any]
+    _fields = (
+        "community_metrics",
+        "community_terms",
+        "community_nmf_topics",
+        "representative_songs",
+        "boundary_songs",
+        "web_payload",
+        "run_summary",
+    )
+    _defaults = {}
 
 
-def utc_now_iso() -> str:
+def utc_now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def align_community_inputs(
-    corpus: pd.DataFrame,
-    membership: pd.DataFrame,
-    embeddings: np.ndarray,
-) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    corpus,
+    membership,
+    embeddings,
+):
     """Align community labels and embedding rows to corpus doc_id order."""
     required_corpus = {"doc_id", "title", "artist", "lyrics"}
     required_membership = {"doc_id", "community_id", "community_rank", "embedding_row"}
     missing_corpus = required_corpus - set(corpus.columns)
     missing_membership = required_membership - set(membership.columns)
     if missing_corpus:
-        raise ValueError("Corpus is missing columns: " + ", ".join(sorted(missing_corpus)))
+        raise ValueError(
+            "Corpus is missing columns: " + ", ".join(sorted(missing_corpus))
+        )
     if missing_membership:
-        raise ValueError("Membership is missing columns: " + ", ".join(sorted(missing_membership)))
+        raise ValueError(
+            "Membership is missing columns: " + ", ".join(sorted(missing_membership))
+        )
     if corpus["doc_id"].duplicated().any() or membership["doc_id"].duplicated().any():
         raise ValueError("Corpus and membership doc_ids must be unique.")
     if len(corpus) != len(membership) or len(corpus) != embeddings.shape[0]:
@@ -96,14 +115,16 @@ def align_community_inputs(
     community_labels = aligned_membership["community_id"].to_numpy(dtype=np.int32)
     aligned = corpus.reset_index(drop=True).copy()
     aligned["community_id"] = community_labels
-    aligned["community_rank"] = aligned_membership["community_rank"].to_numpy(dtype=np.int32)
+    aligned["community_rank"] = aligned_membership["community_rank"].to_numpy(
+        dtype=np.int32
+    )
     return aligned, aligned_embeddings, embedding_rows
 
 
 def build_binary_lyric_features(
-    texts: pd.Series,
-    config: CommunityInterpretabilityConfig | None = None,
-) -> tuple[CountVectorizer, csr_matrix]:
+    texts,
+    config=None,
+):
     """Build binary song-term incidence so repeated choruses count only once."""
     config = config or CommunityInterpretabilityConfig()
     stop_words = set(ENGLISH_STOP_WORDS)
@@ -126,18 +147,19 @@ def build_binary_lyric_features(
 
 
 def community_term_frame(
-    binary_terms: csr_matrix,
-    feature_names: np.ndarray,
-    labels: np.ndarray,
-    community_order: pd.DataFrame,
-    config: CommunityInterpretabilityConfig | None = None,
-) -> pd.DataFrame:
+    binary_terms,
+    feature_names,
+    labels,
+    community_order,
+    config=None,
+):
     """Calculate binary-incidence c-TF-IDF, prevalence, lift, and log-odds."""
     config = config or CommunityInterpretabilityConfig()
     labels = np.asarray(labels, dtype=np.int32)
     community_ids = community_order["community_id"].to_numpy(dtype=np.int32)
     community_to_position = {
-        int(community_id): position for position, community_id in enumerate(community_ids)
+        int(community_id): position
+        for position, community_id in enumerate(community_ids)
     }
     positions = np.asarray(
         [community_to_position[int(community_id)] for community_id in labels],
@@ -165,7 +187,7 @@ def community_term_frame(
     community_sizes = np.bincount(positions, minlength=len(community_ids)).astype(int)
     rank_by_id = community_order.set_index("community_id")["community_rank"].to_dict()
 
-    rows: list[dict[str, Any]] = []
+    rows = []
     n_songs = len(labels)
     for class_position, community_id in enumerate(community_ids):
         count_row = class_counts.getrow(class_position)
@@ -176,7 +198,9 @@ def community_term_frame(
         prevalence = song_counts / community_sizes[class_position]
         min_prevalence_count = max(
             config.min_term_song_count,
-            math.ceil(community_sizes[class_position] * config.min_community_prevalence),
+            math.ceil(
+                community_sizes[class_position] * config.min_community_prevalence
+            ),
         )
         eligible = song_counts >= min_prevalence_count
         term_indices = term_indices[eligible]
@@ -185,7 +209,9 @@ def community_term_frame(
         if not len(term_indices):
             continue
 
-        ctfidf = (song_counts / max(class_totals[class_position], 1.0)) * idf[term_indices]
+        ctfidf = (song_counts / max(class_totals[class_position], 1.0)) * idf[
+            term_indices
+        ]
         corpus_prevalence = global_counts[term_indices] / n_songs
         lift = np.divide(
             prevalence,
@@ -201,7 +227,8 @@ def community_term_frame(
         )
         repeated_token_phrase = np.asarray(
             [
-                len(tokens := str(feature_names[index]).split()) > 1 and len(set(tokens)) == 1
+                len(tokens := str(feature_names[index]).split()) > 1
+                and len(set(tokens)) == 1
                 for index in term_indices
             ],
             dtype=bool,
@@ -239,7 +266,9 @@ def community_term_frame(
                     "term_rank": rank,
                     "term": term,
                     "term_type": "bigram" if " " in term else "unigram",
-                    "distinctiveness_score": float(distinctiveness_score[local_position]),
+                    "distinctiveness_score": float(
+                        distinctiveness_score[local_position]
+                    ),
                     "ctfidf_score": float(ctfidf[local_position]),
                     "ctfidf_rank": int(ctfidf_ranks[local_position]),
                     "song_count": int(song_counts[local_position]),
@@ -261,19 +290,26 @@ def community_term_frame(
 
 def binary_log_odds_z(
     *,
-    community_counts: np.ndarray,
-    community_size: int,
-    corpus_counts: np.ndarray,
-    corpus_size: int,
-) -> np.ndarray:
+    community_counts,
+    community_size,
+    corpus_counts,
+    corpus_size,
+):
     """Return smoothed log-odds z-scores for song-level term presence."""
     inside_present = np.asarray(community_counts, dtype=np.float64) + 0.5
     inside_absent = community_size - community_counts + 0.5
     outside_present = corpus_counts - community_counts + 0.5
-    outside_absent = corpus_size - community_size - (corpus_counts - community_counts) + 0.5
-    log_odds = np.log(inside_present / inside_absent) - np.log(outside_present / outside_absent)
+    outside_absent = (
+        corpus_size - community_size - (corpus_counts - community_counts) + 0.5
+    )
+    log_odds = np.log(inside_present / inside_absent) - np.log(
+        outside_present / outside_absent
+    )
     standard_error = np.sqrt(
-        1.0 / inside_present + 1.0 / inside_absent + 1.0 / outside_present + 1.0 / outside_absent
+        1.0 / inside_present
+        + 1.0 / inside_absent
+        + 1.0 / outside_present
+        + 1.0 / outside_absent
     )
     return np.divide(
         log_odds,
@@ -284,13 +320,13 @@ def binary_log_odds_z(
 
 
 def select_diverse_term_positions(
-    terms: np.ndarray,
+    terms,
     *,
-    max_terms: int,
-) -> list[int]:
+    max_terms,
+):
     """Select high-scoring terms while suppressing near-duplicate token sets."""
-    selected: list[int] = []
-    selected_tokens: list[set[str]] = []
+    selected = []
+    selected_tokens = []
     for position, term in enumerate(terms):
         tokens = set(str(term).split())
         duplicate = any(
@@ -307,11 +343,11 @@ def select_diverse_term_positions(
 
 
 def embedding_representatives_and_cohesion(
-    aligned: pd.DataFrame,
-    embeddings: np.ndarray,
-    community_order: pd.DataFrame,
-    config: CommunityInterpretabilityConfig | None = None,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+    aligned,
+    embeddings,
+    community_order,
+    config=None,
+):
     """Find centroid-nearest songs and summarize within-community cosine cohesion."""
     config = config or CommunityInterpretabilityConfig()
     matrix = normalize(
@@ -319,8 +355,8 @@ def embedding_representatives_and_cohesion(
         norm="l2",
         copy=True,
     ).astype(np.float32, copy=False)
-    rows: list[dict[str, Any]] = []
-    metric_rows: list[dict[str, Any]] = []
+    rows = []
+    metric_rows = []
     rank_by_id = community_order.set_index("community_id")["community_rank"].to_dict()
 
     for community_id, group in aligned.groupby("community_id", sort=False):
@@ -364,12 +400,12 @@ def embedding_representatives_and_cohesion(
 
 
 def graph_metrics_and_boundaries(
-    aligned: pd.DataFrame,
-    edges: pd.DataFrame,
-    embedding_rows: np.ndarray,
-    community_order: pd.DataFrame,
-    config: CommunityInterpretabilityConfig | None = None,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+    aligned,
+    edges,
+    embedding_rows,
+    community_order,
+    config=None,
+):
     """Calculate weighted conductance and rank cross-community boundary songs."""
     config = config or CommunityInterpretabilityConfig()
     n_nodes = len(aligned)
@@ -383,7 +419,8 @@ def graph_metrics_and_boundaries(
     labels = aligned["community_id"].to_numpy(dtype=np.int32)
     community_ids = community_order["community_id"].to_numpy(dtype=np.int32)
     community_to_position = {
-        int(community_id): position for position, community_id in enumerate(community_ids)
+        int(community_id): position
+        for position, community_id in enumerate(community_ids)
     }
     label_positions = np.asarray(
         [community_to_position[int(value)] for value in labels],
@@ -477,7 +514,7 @@ def graph_metrics_and_boundaries(
         where=node_strength > 0,
     )
     boundary_score = node_external_strength * (1.0 + boundary_ratio)
-    candidate_rows: list[int] = []
+    candidate_rows = []
     for community_id in community_ids:
         community_rows = np.flatnonzero(labels == community_id)
         eligible = community_rows[node_external_strength[community_rows] > 0]
@@ -493,9 +530,11 @@ def graph_metrics_and_boundaries(
         weights=weights,
     )
     rank_by_id = community_order.set_index("community_id")["community_rank"].to_dict()
-    boundary_rows: list[dict[str, Any]] = []
+    boundary_rows = []
     for community_id in community_ids:
-        community_rows = [row for row in candidate_rows if int(labels[row]) == int(community_id)]
+        community_rows = [
+            row for row in candidate_rows if int(labels[row]) == int(community_id)
+        ]
         for rank, row_index in enumerate(community_rows, start=1):
             song = aligned.iloc[row_index]
             neighbors = neighbor_community_lookup.get(row_index, [])
@@ -513,7 +552,8 @@ def graph_metrics_and_boundaries(
                     "external_edge_count": int(node_external_edges[row_index]),
                     "neighbor_community_count": len(neighbors),
                     "neighbor_communities": "; ".join(
-                        f"{community} ({strength:.3f})" for community, strength in neighbors
+                        f"{community} ({strength:.3f})"
+                        for community, strength in neighbors
                     ),
                 }
             )
@@ -522,16 +562,16 @@ def graph_metrics_and_boundaries(
 
 def boundary_neighbor_communities(
     *,
-    selected_rows: np.ndarray,
-    source: np.ndarray,
-    target: np.ndarray,
-    source_labels: np.ndarray,
-    target_labels: np.ndarray,
-    weights: np.ndarray,
-) -> dict[int, list[tuple[int, float]]]:
+    selected_rows,
+    source,
+    target,
+    source_labels,
+    target_labels,
+    weights,
+):
     """Aggregate external edge strength by neighboring community for selected nodes."""
     selected = set(int(value) for value in selected_rows)
-    strengths: dict[int, dict[int, float]] = {row: {} for row in selected}
+    strengths = {row: {} for row in selected}
     for left, right, left_label, right_label, weight in zip(
         source,
         target,
@@ -543,7 +583,9 @@ def boundary_neighbor_communities(
             continue
         if int(left) in selected:
             mapping = strengths[int(left)]
-            mapping[int(right_label)] = mapping.get(int(right_label), 0.0) + float(weight)
+            mapping[int(right_label)] = mapping.get(int(right_label), 0.0) + float(
+                weight
+            )
         if int(right) in selected:
             mapping = strengths[int(right)]
             mapping[int(left_label)] = mapping.get(int(left_label), 0.0) + float(weight)
@@ -554,17 +596,19 @@ def boundary_neighbor_communities(
 
 
 def artist_diversity_metrics(
-    aligned: pd.DataFrame,
-    community_order: pd.DataFrame,
-) -> pd.DataFrame:
+    aligned,
+    community_order,
+):
     """Summarize artist concentration, entropy, and effective diversity."""
-    rows: list[dict[str, Any]] = []
+    rows = []
     for community_id in community_order["community_id"]:
         group = aligned[aligned["community_id"] == community_id]
         counts = group["artist"].fillna("").astype(str).value_counts()
         shares = counts.to_numpy(dtype=np.float64) / len(group)
         entropy_nats = -float(np.sum(shares * np.log(shares))) if len(shares) else 0.0
-        normalized_entropy = entropy_nats / math.log(len(shares)) if len(shares) > 1 else 0.0
+        normalized_entropy = (
+            entropy_nats / math.log(len(shares)) if len(shares) > 1 else 0.0
+        )
         rows.append(
             {
                 "community_id": int(community_id),
@@ -581,11 +625,11 @@ def artist_diversity_metrics(
 
 
 def sampled_silhouette_metrics(
-    embeddings: np.ndarray,
-    labels: np.ndarray,
-    community_order: pd.DataFrame,
-    config: CommunityInterpretabilityConfig | None = None,
-) -> tuple[pd.DataFrame, dict[str, Any]]:
+    embeddings,
+    labels,
+    community_order,
+    config=None,
+):
     """Estimate original-space cosine silhouette with a stratified sample."""
     config = config or CommunityInterpretabilityConfig()
     sample_indices = stratified_sample_indices(
@@ -609,7 +653,10 @@ def sampled_silhouette_metrics(
     metrics = sample_frame.groupby("community_id", as_index=False).agg(
         silhouette_estimate=("silhouette", "mean"),
         silhouette_sample_count=("silhouette", "size"),
-        silhouette_negative_share=("silhouette", lambda values: float((values < 0).mean())),
+        silhouette_negative_share=(
+            "silhouette",
+            lambda values: float((values < 0).mean()),
+        ),
     )
     summary = {
         "silhouette_sample_size": int(len(sample_indices)),
@@ -622,12 +669,12 @@ def sampled_silhouette_metrics(
 
 
 def stratified_sample_indices(
-    labels: np.ndarray,
+    labels,
     *,
-    sample_size: int,
-    min_per_group: int,
-    random_state: int,
-) -> np.ndarray:
+    sample_size,
+    min_per_group,
+    random_state,
+):
     """Sample proportionally while guaranteeing representation for every group."""
     labels = np.asarray(labels)
     groups, counts = np.unique(labels, return_counts=True)
@@ -662,13 +709,13 @@ def stratified_sample_indices(
 
 
 def community_nmf_topic_frame(
-    corpus: pd.DataFrame,
-    labels: np.ndarray,
-    community_order: pd.DataFrame,
+    corpus,
+    labels,
+    community_order,
     *,
-    nmf_model_path: str | Path,
-    nmf_topic_terms_path: str | Path,
-) -> pd.DataFrame:
+    nmf_model_path,
+    nmf_topic_terms_path,
+):
     """Average full normalized NMF topic profiles within every community."""
     artifact = joblib.load(nmf_model_path)
     vectorizer = artifact["vectorizer"]
@@ -681,8 +728,10 @@ def community_nmf_topic_frame(
     corpus_mean = corpus_mean / max(float(corpus_mean.sum()), 1e-12)
 
     topic_terms = pd.read_csv(nmf_topic_terms_path)
-    terms_by_topic = topic_terms.set_index("topic_id")["top_terms"].astype(str).to_dict()
-    rows: list[dict[str, Any]] = []
+    terms_by_topic = (
+        topic_terms.set_index("topic_id")["top_terms"].astype(str).to_dict()
+    )
+    rows = []
     rank_by_id = community_order.set_index("community_id")["community_rank"].to_dict()
     for community_id in community_order["community_id"]:
         mask = labels == community_id
@@ -721,15 +770,15 @@ def community_nmf_topic_frame(
 
 
 def assemble_community_metrics(
-    aligned: pd.DataFrame,
-    community_order: pd.DataFrame,
+    aligned,
+    community_order,
     *,
-    terms: pd.DataFrame,
-    cohesion: pd.DataFrame,
-    graph_metrics: pd.DataFrame,
-    artist_metrics: pd.DataFrame,
-    silhouette_metrics: pd.DataFrame,
-) -> pd.DataFrame:
+    terms,
+    cohesion,
+    graph_metrics,
+    artist_metrics,
+    silhouette_metrics,
+):
     """Combine all community-level diagnostics into one table."""
     sizes = (
         aligned.groupby("community_id", as_index=False)
@@ -755,25 +804,25 @@ def assemble_community_metrics(
 
 def build_interpretability_web_payload(
     *,
-    metrics: pd.DataFrame,
-    terms: pd.DataFrame,
-    nmf_topics: pd.DataFrame,
-    representatives: pd.DataFrame,
-    boundaries: pd.DataFrame,
-    run_summary: dict[str, Any],
-    config: CommunityInterpretabilityConfig,
-) -> dict[str, Any]:
+    metrics,
+    terms,
+    nmf_topics,
+    representatives,
+    boundaries,
+    run_summary,
+    config,
+):
     """Build a compact, presentation-focused community insight payload."""
-    communities: list[dict[str, Any]] = []
+    communities = []
     for metric in metrics.sort_values("community_rank").itertuples(index=False):
         community_id = int(metric.community_id)
         term_rows = terms[terms["community_id"] == community_id].head(config.top_terms)
         nmf_rows = nmf_topics[nmf_topics["community_id"] == community_id].head(
             config.top_nmf_topics
         )
-        representative_rows = representatives[representatives["community_id"] == community_id].head(
-            config.representative_songs
-        )
+        representative_rows = representatives[
+            representatives["community_id"] == community_id
+        ].head(config.representative_songs)
         boundary_rows = boundaries[boundaries["community_id"] == community_id].head(
             config.boundary_songs
         )
@@ -786,10 +835,14 @@ def build_interpretability_web_payload(
                 "metrics": {
                     "embedding_cohesion": float(metric.embedding_cohesion_mean),
                     "conductance": float(metric.conductance),
-                    "internal_strength_fraction": float(metric.internal_strength_fraction),
+                    "internal_strength_fraction": float(
+                        metric.internal_strength_fraction
+                    ),
                     "silhouette_estimate": float(metric.silhouette_estimate),
                     "artist_count": int(metric.artist_count),
-                    "artist_entropy_normalized": float(metric.artist_entropy_normalized),
+                    "artist_entropy_normalized": float(
+                        metric.artist_entropy_normalized
+                    ),
                     "dominant_artist": str(metric.dominant_artist),
                     "dominant_artist_share": float(metric.dominant_artist_share),
                 },
@@ -855,14 +908,14 @@ def build_interpretability_web_payload(
 
 def analyze_embedding_communities(
     *,
-    corpus: pd.DataFrame,
-    membership: pd.DataFrame,
-    edges: pd.DataFrame,
-    embeddings: np.ndarray,
-    nmf_model_path: str | Path,
-    nmf_topic_terms_path: str | Path,
-    config: CommunityInterpretabilityConfig | None = None,
-) -> CommunityInterpretabilityResult:
+    corpus,
+    membership,
+    edges,
+    embeddings,
+    nmf_model_path,
+    nmf_topic_terms_path,
+    config=None,
+):
     """Run the complete community interpretability workflow."""
     config = config or CommunityInterpretabilityConfig()
     aligned, aligned_embeddings, embedding_rows = align_community_inputs(
@@ -934,7 +987,9 @@ def analyze_embedding_communities(
         "median_community_size": float(metrics["community_size"].median()),
         "median_embedding_cohesion": float(metrics["embedding_cohesion_mean"].median()),
         "median_conductance": float(metrics["conductance"].median()),
-        "median_artist_entropy_normalized": float(metrics["artist_entropy_normalized"].median()),
+        "median_artist_entropy_normalized": float(
+            metrics["artist_entropy_normalized"].median()
+        ),
         **silhouette_summary,
         "config": asdict(config),
     }
@@ -959,9 +1014,9 @@ def analyze_embedding_communities(
 
 
 def save_community_interpretability_artifacts(
-    output_dir: str | Path,
-    result: CommunityInterpretabilityResult,
-) -> dict[str, Path]:
+    output_dir,
+    result,
+):
     """Save complete analysis tables and the compact portfolio JSON."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -990,12 +1045,14 @@ def save_community_interpretability_artifacts(
     return paths
 
 
-def _write_parquet(df: pd.DataFrame, path: str | Path) -> None:
+def _write_parquet(df, path):
     try:
         import pyarrow as pa
         import pyarrow.parquet as pq
     except ImportError as exc:
-        raise ImportError("Writing interpretability artifacts requires pyarrow.") from exc
+        raise ImportError(
+            "Writing interpretability artifacts requires pyarrow."
+        ) from exc
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

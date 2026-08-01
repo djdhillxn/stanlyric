@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Evaluate BM25 lyric fragment retrieval."""
 
-from __future__ import annotations
 
 import argparse
 from pathlib import Path

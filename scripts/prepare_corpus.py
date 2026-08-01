@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Convert a raw lyrics file/directory into StanLyric's canonical corpus.parquet."""
 
-from __future__ import annotations
 
 import argparse
 
@@ -17,7 +16,9 @@ from src.data import (
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", required=True, help="Raw downloaded file or directory.")
+    parser.add_argument(
+        "--input", required=True, help="Raw downloaded file or directory."
+    )
     parser.add_argument("--output", default="data/processed/corpus.parquet")
     parser.add_argument("--min-lyric-chars", type=int, default=80)
     parser.add_argument("--max-docs", type=int, default=None)
@@ -78,7 +79,11 @@ def main():
     print("Cleaning report:")
     for name, value in report.to_dict().items():
         print(f"  {name}: {value:,}")
-    print(corpus[["doc_id", "title", "artist", "lyrics_char_len"]].head().to_string(index=False))
+    print(
+        corpus[["doc_id", "title", "artist", "lyrics_char_len"]]
+        .head()
+        .to_string(index=False)
+    )
 
 
 if __name__ == "__main__":

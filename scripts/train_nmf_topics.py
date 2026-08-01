@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Fit and evaluate StanLyric's shared TF-IDF and NMF topic model."""
 
-from __future__ import annotations
 
 import argparse
 from pathlib import Path
@@ -21,15 +20,17 @@ from src.topic_modeling import (
 )
 
 
-def _integer_tuple(value: str) -> tuple[int, ...]:
+def _integer_tuple(value):
     return tuple(int(item.strip()) for item in value.split(",") if item.strip())
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", default="data/processed/corpus.parquet")
     parser.add_argument("--output-dir", default="outputs/topic_modeling")
-    parser.add_argument("--topic-counts", type=_integer_tuple, default=(20, 30, 40, 50, 60))
+    parser.add_argument(
+        "--topic-counts", type=_integer_tuple, default=(20, 30, 40, 50, 60)
+    )
     parser.add_argument("--seeds", type=_integer_tuple, default=(42, 123))
     parser.add_argument("--min-df", type=int, default=10)
     parser.add_argument("--max-df", type=float, default=0.45)
@@ -39,7 +40,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
+def main():
     args = parse_args()
     corpus = load_corpus(args.corpus)
     feature_config = TfidfFeatureConfig(

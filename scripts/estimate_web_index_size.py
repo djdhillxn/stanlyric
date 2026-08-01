@@ -6,7 +6,6 @@ web exporter, and models the JSON sections that grow with document count. It
 does not build an index or write a corpus artifact.
 """
 
-from __future__ import annotations
 
 import argparse
 import gzip
@@ -14,10 +13,8 @@ import json
 import math
 from collections import Counter
 from pathlib import Path
-from typing import Any, Iterator
 
 import pyarrow.parquet as pq
-
 from export_stanlyric_web import (
     ARTIST_COLUMNS,
     LYRIC_COLUMNS,
@@ -27,10 +24,18 @@ from export_stanlyric_web import (
     tokenize,
 )
 
-UNKNOWN_ARTISTS = {"unknown", "unknown artist", "unknown artists", "n/a", "na", "none", "null"}
+UNKNOWN_ARTISTS = {
+    "unknown",
+    "unknown artist",
+    "unknown artists",
+    "n/a",
+    "na",
+    "none",
+    "null",
+}
 
 
-def infer_name(names: list[str], candidates: list[str]) -> str | None:
+def infer_name(names, candidates):
     lookup = {canonical(name): name for name in names}
     for candidate in candidates:
         if candidate in lookup:
@@ -42,13 +47,13 @@ def infer_name(names: list[str], candidates: list[str]) -> str | None:
     return None
 
 
-def iter_parquet_rows(path: Path, columns: list[str], batch_size: int) -> Iterator[dict[str, Any]]:
+def iter_parquet_rows(path, columns, batch_size):
     parquet = pq.ParquetFile(path)
     for batch in parquet.iter_batches(batch_size=batch_size, columns=columns):
         yield from batch.to_pylist()
 
 
-def average_integer_digits(limit: int) -> float:
+def average_integer_digits(limit):
     if limit <= 0:
         return 1.0
     total = 0
@@ -62,7 +67,7 @@ def average_integer_digits(limit: int) -> float:
     return total / limit
 
 
-def fit_vocabulary_size(points: list[tuple[int, int]], target_docs: int) -> tuple[int, float]:
+def fit_vocabulary_size(points, target_docs):
     usable = points[-4:] if len(points) >= 4 else points
     xs = [math.log(docs) for docs, _ in usable]
     ys = [math.log(vocab) for _, vocab in usable]
@@ -79,7 +84,7 @@ def fit_vocabulary_size(points: list[tuple[int, int]], target_docs: int) -> tupl
     return max(estimate, usable[-1][1]), beta
 
 
-def format_bytes(value: float) -> str:
+def format_bytes(value):
     units = ["B", "KiB", "MiB", "GiB", "TiB"]
     size = float(value)
     for unit in units:
@@ -89,9 +94,11 @@ def format_bytes(value: float) -> str:
     return f"{size:.2f} TiB"
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path, help="A representative Parquet shard.")
+    parser.add_argument(
+        "--input", required=True, type=Path, help="A representative Parquet shard."
+    )
     parser.add_argument("--sample-docs", type=int, default=100_000)
     parser.add_argument("--target-docs", type=int, required=True)
     parser.add_argument("--batch-size", type=int, default=10_000)
@@ -118,8 +125,8 @@ def main() -> None:
         raise ValueError(f"Could not infer a lyrics column from {names}")
 
     columns = [name for name in [lyric_col, title_col, artist_col, source_col] if name]
-    vocabulary: set[str] = set()
-    vocabulary_points: list[tuple[int, int]] = []
+    vocabulary = set()
+    vocabulary_points = []
     total_tokens = 0
     total_postings = 0
     total_tf_digits = 0
@@ -153,7 +160,9 @@ def main() -> None:
         total_tf_digits += sum(len(str(value)) for value in frequencies.values())
         total_lyric_chars += len(lyrics)
         total_escaped_lyric_bytes += len(
-            json.dumps(lyrics, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            json.dumps(lyrics, ensure_ascii=False, separators=(",", ":")).encode(
+                "utf-8"
+            )
         )
 
         doc = {
@@ -197,7 +206,9 @@ def main() -> None:
     fixed_bytes = 1_024
     raw_bytes = docs_bytes + doc_lens_bytes + postings_bytes + idf_bytes + fixed_bytes
     gzip_bytes = raw_bytes * args.gzip_ratio
-    full_lyrics_bytes = raw_bytes + (total_escaped_lyric_bytes / sampled + 10) * args.target_docs
+    full_lyrics_bytes = (
+        raw_bytes + (total_escaped_lyric_bytes / sampled + 10) * args.target_docs
+    )
 
     result = {
         "sample": {
