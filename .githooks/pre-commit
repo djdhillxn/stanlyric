@@ -1,0 +1,20 @@
+#!/bin/bash
+# Backstop for "lyrics stay local": refuse to commit data files, keys or anything over 5 MB.
+limit=$((5 * 1024 * 1024))
+problems=()
+
+while IFS= read -r -d '' file; do
+  case "$file" in
+    archive/* | data/*) problems+=("$file (local-only folder)") ;;
+    .env | */.env) problems+=("$file (API keys)") ;;
+    *.parquet | *.duckdb | *.lrc | *.pkl | *.npy | *.sqlite) problems+=("$file (data file)") ;;
+    *) [ "$(git cat-file -s ":$file")" -gt "$limit" ] && problems+=("$file (over 5 MB)") ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [ ${#problems[@]} -gt 0 ]; then
+  echo "Commit blocked. These files should stay on this computer:" >&2
+  printf '  %s\n' "${problems[@]}" >&2
+  echo "Unstage them with: git restore --staged <file>" >&2
+  exit 1
+fi

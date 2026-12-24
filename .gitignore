@@ -1,14 +1,16 @@
-.DS_Store
+# Local only: lyrics, other data, and the old StanLyric files
+/archive/
+/data/
+
+# API keys
+.env
+
+# Python and notebooks
 __pycache__/
 *.py[cod]
-*.class
+.venv/
+.ipynb_checkpoints/
 .jupyter-runtime/
-.cache/
-.tools/
-data/processed/cohere_embeddings/
-outputs/cohere_api_smoke_test/
-outputs/embedding_communities/
-outputs/embedding_communities_smoke/
-outputs/openie_graph_full/
-outputs/openie_graph_full_partial_v1/
-outputs/openie_explorer_index/
+
+# macOS
+.DS_Store
