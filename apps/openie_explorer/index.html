@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>StanLyric OpenIE Narrative Graph Explorer</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js" defer></script>
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero-panel">
+        <div>
+          <p class="kicker">stanlyric local lab</p>
+          <h1>OpenIE Narrative Graph Explorer</h1>
+          <p>
+            Search songs, entities, and relation phrases extracted from the full
+            Stanford OpenIE run. The app queries local graph artifacts and renders
+            bounded slices, so the multi-million-edge graph stays on disk.
+          </p>
+        </div>
+        <div class="run-pill" data-run-pill>Loading local graph...</div>
+      </section>
+
+      <section class="overview-panel">
+        <div class="section-heading">
+          <div>
+            <p class="kicker">run overview</p>
+            <h2>Extraction Health</h2>
+          </div>
+          <span class="muted" data-artifact-path></span>
+        </div>
+        <div class="metric-grid" data-metrics></div>
+        <div class="chart-grid">
+          <div class="chart-card">
+            <h3>Graph Node Types</h3>
+            <div class="chart" data-node-chart></div>
+          </div>
+          <div class="chart-card">
+            <h3>Graph Edge Types</h3>
+            <div class="chart" data-edge-chart></div>
+          </div>
+          <div class="chart-card chart-card-wide">
+            <h3>Top Relation Phrases</h3>
+            <div class="chart" data-relation-chart></div>
+          </div>
+          <div class="chart-card chart-card-wide">
+            <h3>Extraction Confidence</h3>
+            <div class="chart" data-confidence-chart></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="explorer-panel">
+        <div class="section-heading">
+          <div>
+            <p class="kicker">graph explorer</p>
+            <h2>Search And Slice</h2>
+          </div>
+          <span class="muted">Song, entity, and relation views all keep evidence provenance.</span>
+        </div>
+
+        <div class="search-row">
+          <div class="segmented-control" data-search-tabs>
+            <button type="button" class="is-active" data-mode="song">Songs</button>
+            <button type="button" data-mode="entity">Entities</button>
+            <button type="button" data-mode="relation">Relations</button>
+          </div>
+          <div class="search-box">
+            <input data-search-input type="search" placeholder="Search for a song, entity, or relation">
+            <button type="button" data-search-button>Search</button>
+          </div>
+        </div>
+
+        <div class="control-strip">
+          <label>
+            Confidence
+            <input data-control-confidence type="range" min="0" max="1" value="0.55" step="0.05">
+            <span data-confidence-value>0.55</span>
+          </label>
+          <label>
+            Graph size
+            <select data-control-size>
+              <option value="small">Small</option>
+              <option value="medium" selected>Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label class="check-label">
+            <input data-control-pronouns type="checkbox" checked>
+            Include pronouns
+          </label>
+          <label class="check-label">
+            <input data-control-generic type="checkbox">
+            Hide generic relations
+          </label>
+          <button type="button" class="secondary-button" data-refresh-graph disabled>Refresh graph</button>
+        </div>
+
+        <div class="workspace-grid">
+          <aside class="side-panel">
+            <h3 data-result-heading>Search Results</h3>
+            <div class="result-list" data-results>
+              <p class="muted">Search for “Lose Yourself”, “heart”, or “love” to get started.</p>
+            </div>
+          </aside>
+
+          <section class="graph-panel">
+            <div class="graph-header">
+              <div>
+                <h3 data-active-title>Select a result</h3>
+                <p data-active-subtitle class="muted">The local graph slice will render here.</p>
+              </div>
+              <span class="graph-count" data-graph-count>0 nodes · 0 edges</span>
+            </div>
+            <div class="graph-canvas" data-graph-canvas>
+              <p class="muted">No graph selected yet.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="detail-panel">
+        <div class="section-heading">
+          <div>
+            <p class="kicker">evidence</p>
+            <h2>Triples And Provenance</h2>
+          </div>
+          <span class="muted" data-detail-note></span>
+        </div>
+        <div class="detail-grid">
+          <section>
+            <h3>Accepted Triples</h3>
+            <div class="table-wrap" data-triples-table>
+              <p class="muted">Choose a graph slice to inspect extracted triples.</p>
+            </div>
+          </section>
+          <section>
+            <h3>Connected Songs Or Entities</h3>
+            <div class="table-wrap" data-secondary-table>
+              <p class="muted">Song/entity evidence appears here.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
