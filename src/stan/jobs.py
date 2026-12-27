@@ -1,0 +1,59 @@
+"""Questions for the open models on Google Colab, and the answers that come back.
+
+A job is a file with one question per line: the messages for the model, and a JSON schema that
+says what its answer must look like. `notebooks/run_models.ipynb` puts the questions to a model
+and writes a file with one answer per line. Questions contain lyrics, so both kinds of file stay
+in data/, which Git ignores.
+"""
+
+import hashlib
+import json
+
+import pandas as pd
+
+from stan.paths import ROOT
+
+JOBS = ROOT / "data" / "jobs"
+ANSWERS = ROOT / "data" / "answers"
+
+
+def question(id, instructions, content, schema, trial=False):
+    """One line of a job. Its key changes with its wording, so old answers can't be reused."""
+    messages = [
+        {"role": "system", "content": instructions},
+        {"role": "user", "content": content},
+    ]
+    wording = json.dumps([messages, schema], sort_keys=True)
+    key = hashlib.sha256(wording.encode()).hexdigest()[:12]
+    return {"id": id, "key": key, "trial": trial, "messages": messages, "schema": schema}
+
+
+def save_job(name, questions):
+    """Write a job with its trial questions first, and return the path."""
+    for folder in (JOBS, ANSWERS):
+        folder.mkdir(parents=True, exist_ok=True)
+    path = JOBS / f"{name}.jsonl"
+    in_order = sorted(questions, key=lambda q: not q["trial"])
+    path.write_text("".join(json.dumps({"job": name, **q}) + "\n" for q in in_order))
+    return path
+
+
+def load_answers(name):
+    """Every model's latest answer to each question of a job, whatever its file is called.
+
+    Answers to a question that has since been reworded are left out. `answer` is empty where the
+    model never gave a usable one, and `problem` says why.
+    """
+    asked = {(q["id"], q["key"]) for q in _read(JOBS / f"{name}.jsonl")}
+    rows = [row for path in sorted(ANSWERS.glob("*.jsonl")) for row in _read(path)]
+    latest = {
+        (row["model"], row["id"]): row
+        for row in sorted(rows, key=lambda row: row["time"])
+        if row["job"] == name and (row["id"], row["key"]) in asked
+    }
+    columns = ["model", "id", "answer", "problem"]
+    return pd.DataFrame(latest.values(), columns=columns)
+
+
+def _read(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]

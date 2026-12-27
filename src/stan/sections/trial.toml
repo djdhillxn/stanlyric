@@ -1,0 +1,44 @@
+# Songs the models are tried out on first, and that are split by hand to check them.
+#
+# Most were drawn at random within their group. D12 has more than its share because its songs
+# have the most voices to tell apart. Songs whose lyrics already say who performs are left out.
+
+"Eminem with guests" = [
+    "infinite/its-o-k",
+    "the-marshall-mathers-lp/remember-me",
+    "eminem/love-me",
+    "eminem/go-to-sleep",
+    "revival/tragic-endings",
+    "music-to-be-murdered-by/zeus",
+]
+# Picked by hand, as the ones a cautious model is most likely to refuse.
+"Most violent" = [
+    "the-marshall-mathers-lp/kill-you",
+    "the-marshall-mathers-lp/kim",
+    "relapse/insane",
+    "relapse/stay-wide-awake",
+]
+"Bad Meets Evil" = [
+    "hell-the-sequel/above-the-law",
+    "hell-the-sequel/loud-noises",
+    "hell-the-sequel/take-from-me",
+    "bad-meets-evil/raw",
+]
+"Songs by others" = [
+    "the-notorious-b-i-g/dead-wrong",
+    "trick-trick/who-want-it",
+    "skylar-grey/cmon-let-me-ride",
+    "yelawolf/best-friend",
+    "nas/epmd-2",
+    "juice-wrld/lace-it",
+    "jid/animals-pt-i",
+]
+"D12" = [
+    "the-underground-ep/art-of-war",
+    "devils-night/girls",
+    "devils-night/these-drugs",
+    "devils-night/words-are-weapons",
+    "d12/rap-game",
+    "d12-world/bitch",
+    "d12-world/slow-your-roll",
+]

@@ -10,13 +10,12 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
-import yaml
 
-from stan.corpus.songs import SCOPE, core_title, song_key
+from stan.corpus.lines import lay_out, parse_stamps
+from stan.corpus.songs import SCOPE, aliases, core_title, song_key
 from stan.sources import lrclib
 from stan.text import plain
 
-TIMESTAMP = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)")
 # Only for spotting censored versions. Measuring profanity needs a proper word list.
 SWEARING = re.compile(
     r"\w*fuck[\w']*|\w*shit[\w']*|bitch[\w']*|nigg[\w']*|ass|dick[\w']*|puss(?:y|ies)|hoes?"
@@ -25,7 +24,7 @@ CLOSE_ENOUGH = 3  # seconds between a version's length and the official recordin
 
 
 def build_lyrics(songs, refresh=False):
-    """Return three tables: one row per song with lyrics, per timed line and per timed word."""
+    """Return three tables: one row per song with lyrics, per line and per timed word."""
     client = lrclib.make_client(refresh)
     songs = songs[~songs["is_skit"]]
     with ThreadPoolExecutor(4) as pool:
@@ -36,15 +35,25 @@ def build_lyrics(songs, refresh=False):
         best = pick_version(versions, song.seconds)
         if not best:
             continue
-        best["versions"] = len(versions)
-        timed_lines, timed_words = read_timing(best) if best["timed"] else ([], [])
-        best["word_timed"] = bool(timed_words)
-        lyrics.append({"song_id": song.song_id, **best})
-        lines += [{"song_id": song.song_id, **line} for line in timed_lines]
-        words += [{"song_id": song.song_id, **word} for word in timed_words]
-    # The rest only served to pick a version.
-    kept = ["song_id", "text", "words", "timed", "word_timed", "lrclib_id", "versions", "agreeing"]
-    return pd.DataFrame(lyrics)[kept], pd.DataFrame(lines), pd.DataFrame(words)
+        people = {name.lower() for p in song.performers for name in [p, *aliases(p)]}
+        song_lines, song_words, precision = lay_out(best, people)
+        lines.append(song_lines.assign(song_id=song.song_id))
+        if precision == "word":
+            words.append(song_words.assign(song_id=song.song_id))
+        lyrics.append(
+            {
+                "song_id": song.song_id,
+                "words": len(_words(" ".join(song_lines["text"]))),
+                "timed": precision is not None,
+                "word_timed": precision == "word",
+                "lrclib_id": best["lrclib_id"],
+                "versions": len(versions),
+                "agreeing": best["agreeing"],
+            }
+        )
+    lines, words = (pd.concat(tables, ignore_index=True) for tables in (lines, words))
+    line_columns = ["song_id", "line", "stanza", "heading", "start", "end", "text"]
+    return pd.DataFrame(lyrics), lines[line_columns], words[["song_id", "line", "start", "text"]]
 
 
 def find_versions(client, song):
@@ -94,7 +103,8 @@ def pick_version(versions, seconds):
         return choice["timed"], shared, choice["words"], choice["word_timed"], close_in_length
 
     best = max(choices, key=quality)
-    return best | {"agreeing": votes[best["wording"]]}
+    others = list(dict.fromkeys(choice["text"] for choice in choices))
+    return best | {"agreeing": votes[best["wording"]], "others": others}
 
 
 def _same_song(one, other):
@@ -107,7 +117,7 @@ def _judge(version, seconds):
     text = plain(version["plainLyrics"] or "")
     words = _words(text)
     length = version["duration"] or 0
-    lines = _parse(version["syncedLyrics"])
+    lines = parse_stamps(version["syncedLyrics"])
     starts = [start for start, _ in lines]
     in_order = bool(starts) and starts == sorted(starts) and starts[-1] <= length + 1
     covered = len(_words(" ".join(line for _, line in lines)))
@@ -127,53 +137,3 @@ def _judge(version, seconds):
 
 def _words(text):
     return re.findall(r"[a-z0-9']+", text.lower())
-
-
-def _parse(synced):
-    """(start in seconds, text) for each line of an LRC file."""
-    matches = (TIMESTAMP.match(line) for line in (synced or "").splitlines())
-    return [(int(m[1]) * 60 + float(m[2]), plain(m[3]).strip()) for m in matches if m]
-
-
-def read_timing(version):
-    """Return the version's lines and words with their times in seconds.
-
-    There are no words unless LRCLIB has a word file that covers the whole text.
-    """
-    if version["word_timed"]:
-        # The base loader keeps every value as text. Others turn the words "no" and "on" into
-        # true or false.
-        file = yaml.load(version["word_file"], yaml.CBaseLoader)["lines"]
-        file = [line for line in file if line["words"]]
-        words = [
-            {
-                "line": number,
-                "start": _seconds(word["start_ms"]),
-                "text": plain(word["text"]).strip(),
-            }
-            for number, line in enumerate(file, 1)
-            for word in line["words"]
-        ]
-        if len(words) >= 0.95 * version["words"]:
-            lines = [
-                (_seconds(line["start_ms"]), _seconds(line["end_ms"]), plain(line["text"]))
-                for line in file
-            ]
-            return _number(lines), words
-
-    # A line lasts until the next timestamp. Blank lines mark where the vocals pause.
-    stamps = _parse(version["synced"])
-    ends = [start for start, _ in stamps[1:]] + [None]
-    lines = [(start, end, text) for (start, text), end in zip(stamps, ends, strict=True) if text]
-    return _number(lines), []
-
-
-def _number(lines):
-    return [
-        {"line": number, "start": start, "end": end, "text": text.strip()}
-        for number, (start, end, text) in enumerate(lines, 1)
-    ]
-
-
-def _seconds(milliseconds):
-    return int(milliseconds) / 1000

@@ -8,14 +8,14 @@ the coverage figures.
 
 | | Songs | With lyrics | With line timing | With word timing |
 |---|---|---|---|---|
-| Studio albums and their bonus tracks | 222 | 100% | 98.2% | 45.0% |
+| Studio albums and their bonus tracks | 222 | 100% | 98.2% | 44.1% |
 | D12 and Bad Meets Evil albums | 56 | 100% | 76.8% | 14.3% |
 | Other songs he leads | 48 | 89.6% | 85.4% | 27.1% |
 | Guest verses | 116 | 93.1% | 81.9% | 38.8% |
-| **All** | **442** | **97.1%** | **89.8%** | **37.6%** |
+| **All** | **442** | **97.1%** | **89.8%** | **37.1%** |
 
 The songs run from *Infinite* (November 1996) to a guest verse on IDK's *WELCOME* (November
-2026) and hold about 366,000 words, counting everyone on each song. Another 52 skits are
+2026) and hold about 365,000 words, counting everyone on each song. Another 52 skits are
 listed but have no lyrics.
 
 ## What counts
@@ -25,7 +25,8 @@ listed but have no lyrics.
 - **Any other song** counts if an official release credits Eminem or Bad Meets Evil and
   Wikipedia lists it too.
 - **Decisions made by hand** are in [`scope.toml`](../src/stan/corpus/scope.toml), each with
-  its reason: 16 songs added, 15 left out and 16 details corrected.
+  its reason: 16 songs added, 15 left out and 16 details corrected. The file also lists who
+  was in each rap group, and the other names people go by.
 - **Left out:** leaks, unreleased songs, bootlegs, mash-ups, concerts, and remixes that only
   repeat the original's words. The 199 tracks that only MusicBrainz lists are saved in
   `left_out.parquet` for a second look.
@@ -38,8 +39,8 @@ listed but have no lyrics.
 | [Wikipedia](https://en.wikipedia.org) | Confirming songs; guests and producers MusicBrainz lacks |
 | [LRCLIB](https://lrclib.net) | Lyrics and timing |
 
-Every response is saved in `data/raw`, so a rebuild takes seconds. A full refresh takes about
-half an hour because MusicBrainz allows one request per second.
+Every response is saved in `data/raw`, so a rebuild takes about half a minute. A full refresh
+takes about half an hour because MusicBrainz allows one request per second.
 
 ## Tables
 
@@ -47,10 +48,11 @@ All in `data/processed`, joined by `song_id`.
 
 | Table | One row per | Columns |
 |---|---|---|
-| `songs` | Song or skit | Title, artist, guests, tier, album, disc, track, release date, year, length, skit flag, MusicBrainz ID, vocalists, producers, writers, samples |
-| `lyrics` | Song with lyrics | Text, word count, whether it has line and word timing, LRCLIB ID, how many versions LRCLIB has and how many share this text |
-| `lines` | Timed line | Start, end, text |
-| `words` | Timed word | Line number, start, text |
+| `songs` | Song or skit | Title, artist, guests, performers, tier, album, disc, track, release date, year, length, skit flag, MusicBrainz ID, vocalists, producers, writers, samples |
+| `lyrics` | Song with lyrics | Word count, whether it has line and word timing, LRCLIB ID, how many versions LRCLIB has and how many share this text |
+| `lines` | Line of lyrics | Line number, stanza, heading above it, start, end, text |
+| `words` | Word, for songs with word timing | Line number, start, text |
+| `sections` | Verse, hook or other section, once the models have run | Type, performers, first and last line, start, end, whether the model was sure, and who made the split |
 | `left_out` | Track only MusicBrainz lists | Title, performers, release, date |
 
 - `tier` is 1 for studio albums, 2 for other songs he leads (including D12 and Bad Meets
@@ -58,7 +60,10 @@ All in `data/processed`, joined by `song_id`.
 - `release_date` is the first official release. It is shorter than a full date when the day
   or month is unknown.
 - `artist` is whoever the song is credited to first, so Eminem is under `guests` in tier 3.
-- A line ends when the next one starts or the vocals pause.
+- `performers` is everyone credited on the song, with rap groups split into their members. Not
+  all of them have to appear on it.
+- A line ends when the next one starts or the vocals pause. Lines without timing have no start
+  or end.
 
 ## How a version is chosen
 
@@ -71,13 +76,17 @@ code in [`lyrics.py`](../src/stan/corpus/lyrics.py) picks one:
 4. Prefer a version whose timing covers the whole text and fits its length.
 5. Then prefer the longest text that at least two versions share.
 
+That text is the only source of the words. [`lines.py`](../src/stan/corpus/lines.py) numbers its
+lines and matches the times onto them, because some of the timing files are censored or out of
+order. Where a text has no blank lines between stanzas, they are borrowed from another version.
+
 ## Checks
 
 | Check | Result |
 |---|---|
 | Text against the old StanLyric corpus | 63 songs compared; a median 95% of words match in both directions |
 | Fastest 15 seconds of *Rap God* | 100 words, against 97 published by Guinness |
-| Fastest 30 seconds of *Godzilla* | 217 words from line timing, against 225 |
+| Fastest 30 seconds of *Godzilla* | 218 words from line timing, against 225 |
 | Release years against Wikipedia's singles page | 274 of 302 match; the other 28 are one year apart, mostly because it lists the single's year |
 | Wikipedia's track lists | Every title is in the table or accounted for |
 | Songs that share more than 15% of their five-word runs | Four pairs, all genuine reworkings (see below) |
@@ -95,8 +104,9 @@ code in [`lyrics.py`](../src/stan/corpus/lyrics.py) picks one:
 - **Some words repeat across songs.** *'97 Bonnie & Clyde* reworks *Just the Two of Us*,
   *Bad Influence* reuses the *Hazardous Youth* verse, the *Shake That* remix shares its hook,
   and *Hustlers & Hardcore* shares lines with *Hellbound*.
-- **No verse labels.** A few texts have headers such as "[Chorus]", but most don't say who
-  raps what. That is phase 2.
+- **Hardly any verse labels.** 22 songs have headings such as "[Chorus]", and 17 of those name
+  a performer. Working out the rest is phase 2.
+- **37 songs have no stanza breaks** in any version.
 - **Credits are uneven.** Producers are known for 82% of songs and writers for 62%. Writers
   are weakest on *Relapse* (17%), *The Marshall Mathers LP 2* (24%) and *Hell: The Sequel*
   (18%).

@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Who raps what</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --back: #121212;
+        --card: #1c1c1c;
+        --edge: #3d3d3d;
+        --soft: #a3a3a3;
+        --text: #f2f2f2;
+        --doubt: #ffc53d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        display: grid;
+        grid-template-columns: 17rem 1fr;
+        height: 100vh;
+        margin: 0;
+        background: var(--back);
+        color: var(--text);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      nav,
+      main {
+        overflow-y: auto;
+      }
+      nav {
+        padding: 1rem;
+        border-right: 1px solid var(--edge);
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 1.1rem;
+      }
+      h2 {
+        font-size: 1.4rem;
+        line-height: 1.2;
+      }
+      small,
+      #progress,
+      #about {
+        color: var(--soft);
+      }
+      button {
+        border: 1px solid var(--edge);
+        border-radius: 0.4rem;
+        padding: 0.2rem 0.6rem;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--text);
+      }
+      button[aria-pressed="true"] {
+        background: var(--text);
+        color: var(--back);
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid var(--doubt);
+        outline-offset: 1px;
+      }
+      #songs {
+        margin: 1rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      #songs button {
+        width: 100%;
+        border-color: transparent;
+        text-align: left;
+      }
+      #songs button[aria-current="true"] {
+        background: var(--card);
+        border-color: var(--edge);
+      }
+      #songs small {
+        display: block;
+        line-height: 1.2;
+      }
+      #songs .saved::before {
+        content: "✓ ";
+      }
+      #top {
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid var(--edge);
+        background: var(--back);
+      }
+      #top div {
+        flex: 1 1 16rem;
+      }
+      #top a {
+        color: inherit;
+      }
+      #message {
+        flex-basis: 100%;
+        color: var(--soft);
+      }
+      #save {
+        padding: 0.4rem 1rem;
+        background: var(--text);
+        color: var(--back);
+        font-weight: 600;
+      }
+      #save:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #sections {
+        max-width: 60rem;
+        padding: 0.5rem 1.5rem 6rem;
+      }
+      section {
+        margin-top: 1rem;
+        border-left: 4px solid var(--type);
+        border-radius: 0.4rem;
+        padding: 0.7rem 0.7rem 0.7rem 1rem;
+        background: var(--card);
+      }
+      .verse {
+        --type: #4c9aff;
+      }
+      .hook {
+        --type: #ff8b3d;
+      }
+      .bridge {
+        --type: #b18cff;
+      }
+      .intro,
+      .interlude,
+      .outro {
+        --type: #8a8a8a;
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin-bottom: 0.5rem;
+        font-size: 0.9rem;
+      }
+      .join {
+        margin-left: auto;
+      }
+      .line {
+        display: flex;
+        gap: 0.8rem;
+        width: 100%;
+        border-color: transparent;
+        padding: 0 0.4rem;
+        text-align: left;
+      }
+      .line small {
+        flex: none;
+        width: 2.4rem;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .line:hover {
+        border-color: transparent;
+        border-top-color: var(--doubt);
+      }
+      .gap,
+      .heading {
+        margin-top: 0.8rem;
+      }
+      .heading {
+        padding-left: 3.6rem;
+        color: var(--soft);
+      }
+      .heading + .line {
+        margin-top: 0;
+      }
+      .note {
+        margin-left: auto;
+        color: var(--doubt);
+        font-size: 0.9rem;
+      }
+      @media (max-width: 45rem) {
+        body {
+          display: block;
+          height: auto;
+        }
+        nav {
+          max-height: 30vh;
+          border: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <h1>Who raps what</h1>
+      <p id="progress"></p>
+      <ul id="songs"></ul>
+    </nav>
+    <main>
+      <header id="top">
+        <div>
+          <h2 id="title"></h2>
+          <p id="about"></p>
+        </div>
+        <a id="listen" target="_blank" rel="noreferrer">Listen on YouTube</a>
+        <button id="save">Save and next</button>
+        <p id="message" role="status"></p>
+      </header>
+      <div id="sections"></div>
+    </main>
+    <script type="module">
+      const { types, songs } = await (await fetch("songs")).json();
+      const $ = (id) => document.getElementById(id);
+      let song = songs.find((s) => !s.saved) ?? songs[0];
+
+      function el(tag, props, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children);
+        return node;
+      }
+
+      function draw() {
+        const saved = songs.filter((s) => s.saved).length;
+        $("progress").textContent = `${saved} of ${songs.length} songs done`;
+        $("songs").replaceChildren(...songs.map(drawSong));
+        $("title").textContent = song.title;
+        $("about").textContent = [song.artist, song.album, song.year].filter(Boolean).join(" · ");
+        const search = encodeURIComponent(`${song.artist} ${song.title}`);
+        $("listen").href = `https://www.youtube.com/results?search_query=${search}`;
+        $("sections").replaceChildren(...song.sections.map(drawSection));
+
+        const empty = song.sections.filter((s) => !s.performers.length).length;
+        $("save").disabled = empty > 0;
+        const missing = empty ? ` Sections without a performer: ${empty}.` : "";
+        $("message").textContent = `Click a line to start a new section there.${missing}`;
+      }
+
+      function drawSong(s) {
+        const props = { className: s.saved ? "saved" : "", onclick: () => open(s) };
+        const button = el("button", props, s.title, el("small", {}, s.artist));
+        button.setAttribute("aria-current", s === song);
+        return el("li", {}, button);
+      }
+
+      function open(next) {
+        song = next;
+        draw();
+        document.querySelector("main").scrollTo(0, 0);
+        document.querySelector("[aria-current=true]").scrollIntoView({ block: "nearest" });
+      }
+
+      function drawSection(section, i) {
+        const next = song.sections[i + 1]?.first_line ?? song.lines.length + 1;
+        const lines = song.lines.slice(section.first_line - 1, next - 1);
+        const kinds = types.map((type) => choice(section, type, setType));
+        const people = song.names.map((name) => choice(section, name, setPerformer));
+        if (i) {
+          const join = { className: "join", onclick: () => change(section, joinUp) };
+          kinds.push(el("button", join, "Join with above"));
+        }
+        if (!section.sure) {
+          people.push(el("span", { className: "note" }, "The model wasn't sure"));
+        }
+        return el(
+          "section",
+          { className: section.type },
+          el("div", { className: "choices" }, ...kinds),
+          el("div", { className: "choices" }, ...people),
+          ...lines.flatMap((line) => [drawHeading(line), drawLine(line, section)]),
+        );
+      }
+
+      function choice(section, value, set) {
+        const button = el("button", { onclick: () => change(section, set, value) }, value);
+        const chosen = section.type === value || section.performers.includes(value);
+        button.setAttribute("aria-pressed", chosen);
+        return button;
+      }
+
+      function drawHeading(line) {
+        return line.heading ? el("p", { className: "heading" }, line.heading) : "";
+      }
+
+      function drawLine(line, section) {
+        const time = line.start === null ? "" : clock(line.start);
+        const props = { className: "line", onclick: () => change(section, splitAt, line.line) };
+        const button = el("button", props, el("small", {}, time), line.text);
+        if (line.stanza !== song.lines[line.line - 2]?.stanza) button.classList.add("gap");
+
+        const theirs = song.other?.sections.findLast((s) => s.first_line <= line.line);
+        if (theirs && differ(theirs, section)) {
+          const first = Math.max(theirs.first_line, section.first_line);
+          const says = `${song.other.model}: ${theirs.type}, ${theirs.performers.join(" and ")}`;
+          if (line.line === first) button.append(el("span", { className: "note" }, says));
+        }
+        return button;
+      }
+
+      function clock(seconds) {
+        return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+      }
+
+      function differ(a, b) {
+        return a.type !== b.type || String(a.performers) !== String(b.performers);
+      }
+
+      function change(section, how, value) {
+        how(section, value);
+        section.sure = true;
+        song.changed = true;
+        draw();
+      }
+
+      function setType(section, type) {
+        section.type = type;
+      }
+
+      function setPerformer(section, name) {
+        const before = String(section.performers);
+        const chosen = song.names.filter((n) => (n === name) !== section.performers.includes(n));
+        section.performers = chosen;
+        section.byHand = true;
+        if (section.type !== "hook") return;
+        // The same people usually do every hook, so later ones follow until they're set by hand.
+        for (const later of song.sections.slice(song.sections.indexOf(section) + 1)) {
+          const follows = later.type === "hook" && !later.byHand;
+          if (follows && String(later.performers) === before) later.performers = chosen;
+        }
+      }
+
+      function splitAt(section, line) {
+        if (line === section.first_line) return;
+        const performers = song.names.length === 2 ? section.performers : [];
+        const added = { first_line: line, type: section.type, performers, sure: true };
+        song.sections.splice(song.sections.indexOf(section) + 1, 0, added);
+      }
+
+      function joinUp(section) {
+        song.sections.splice(song.sections.indexOf(section), 1);
+      }
+
+      async function save() {
+        // Hold on to this song, and block a second click, while the reply is on its way.
+        const done = song;
+        $("save").disabled = true;
+        const body = JSON.stringify({ song_id: done.song_id, sections: done.sections });
+        const headers = { "Content-Type": "application/json" };
+        const reply = await fetch("save", { method: "POST", headers, body }).catch(() => null);
+        if (!reply?.ok) {
+          $("save").disabled = false;
+          $("message").textContent = "Not saved. Is the command still running in the terminal?";
+          return;
+        }
+        done.saved = true;
+        done.changed = false;
+        const at = songs.indexOf(done);
+        const next = [...songs.slice(at), ...songs.slice(0, at)].find((s) => !s.saved);
+        open(next ?? done);
+        if (!next) $("message").textContent = "All songs are done. You can close this page.";
+      }
+
+      $("save").onclick = (event) => {
+        // The second half of a double-click would approve the next song before it's seen.
+        if (event.detail < 2) save();
+      };
+      addEventListener("beforeunload", (event) => {
+        if (songs.some((s) => s.changed)) event.preventDefault();
+      });
+      draw();
+    </script>
+  </body>
+</html>

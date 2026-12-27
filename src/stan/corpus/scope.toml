@@ -399,10 +399,67 @@ title = "Welcome to Detroit"
 [lrclib."Freestyle"]
 artist = "DJ Kay Slay" # under Eminem, it is a different freestyle
 
-# Wikipedia shortens these producers' names after the first mention.
+# Rap groups whose members take separate verses, with the line-up on the songs above.
 
-[producer_names]
+[[groups]]
+name = "Bad Meets Evil"
+members = ["Eminem", "Royce da 5'9\""]
+
+[[groups]]
+name = "D12"
+members = ["Eminem", "Proof", "Bizarre", "Mr. Porter", "Kuniva", "Swifty McVay"]
+
+[[groups]]
+name = "D12"
+album = "The Underground EP" # before Bugz died and Swifty McVay joined; Eye-Kyu is a guest
+members = ["Eminem", "Proof", "Bizarre", "Mr. Porter", "Kuniva", "Bugz", "Eye-Kyu"]
+
+[[groups]]
+name = "Slaughterhouse"
+members = ["Royce da 5'9\"", "Joe Budden", "Joell Ortiz", "KXNG Crooked"]
+
+[[groups]]
+name = "Outsidaz"
+members = ["Young Zee", "Pacewon", "Slang Ton", "Az Izz", "Axe"]
+
+[[groups]]
+name = "Outlawz"
+members = ["E.D.I. Mean", "Kastro", "Young Noble"]
+
+[[groups]]
+name = "EPMD"
+members = ["Erick Sermon", "PMD"]
+
+[[groups]]
+name = "Da Ruckus"
+members = ["Hush", "Uncle Ill"]
+
+[[groups]]
+name = "Old World Disorder"
+members = ["Shadowman", "SKAM2?"]
+
+[[groups]]
+name = "The High & Mighty"
+members = ["Mr. Eon"] # the other half is a DJ
+
+[[groups]]
+name = "Sway & King Tech"
+members = ["Sway", "King Tech"]
+
+# Other names for the same person, as printed in credits and lyric sheets.
+
+[aliases]
 "Batson" = "Mark Batson"
+"Crooked I" = "KXNG Crooked"
+"Deanna Johnston" = "Deanna Johnson"
+"Denaun" = "Mr. Porter"
+"Denaun Porter" = "Mr. Porter"
 "Emile" = "Emile Haynie"
+"Fuzz Scoota" = "Fuzz"
+"Kon Artis" = "Mr. Porter"
+"Liz Rodriguez" = "Liz Rodrigues"
 "Porter" = "Mr. Porter"
 "Resto" = "Luis Resto"
+"Rufus Johnson" = "Bizarre"
+"Swift" = "Swifty McVay"
+"Swifty" = "Swifty McVay"

@@ -73,13 +73,16 @@ def build_songs(refresh=False):
     people = [musicbrainz.recording_credits(client, id) for id in songs["recording_id"]]
     songs = songs.join(pd.DataFrame(people))
     songs["producers"] = _fill(songs["producers"], songs["key"].map(_listed_producers(listed)))
+    for role in ("guests", "vocalists", "producers", "writers"):
+        songs[role] = songs[role].map(_usual_names)
+    songs["performers"] = [_everyone(song) for song in songs.itertuples()]
 
     whole_numbers = {"seconds": "Int64", "disc": "Int64", "track": "Int64"}
     songs = songs.round({"seconds": 0}).astype(whole_numbers)
     songs["year"] = songs["release_date"].str[:4].astype(int)
     shelf = songs["album"].where(songs["track"].notna(), songs["artist"])
     songs.insert(0, "song_id", shelf.map(_slug) + "/" + songs["title"].map(_slug))
-    return songs.drop(columns=["key", "lead_id", "performers"]), left_out
+    return songs.drop(columns=["key", "lead_id"]), left_out
 
 
 # ---- Loading ----
@@ -285,9 +288,27 @@ def _name_guests(songs, listed):
 def _listed_producers(listed):
     """Producers of each song on the Wikipedia album pages."""
     cells = listed.dropna(subset="Producer(s)").groupby("key")["Producer(s)"].first()
-    names = cells.str.split(";").map(lambda cell: [name.strip() for name in cell if name.strip()])
-    full = SCOPE["producer_names"]
-    return names.map(lambda cell: [full.get(name, name) for name in cell])
+    return cells.str.split(";").map(lambda cell: [name.strip() for name in cell if name.strip()])
+
+
+def _usual_names(people):
+    """Swap each alias for the name used everywhere else."""
+    return list(dict.fromkeys(SCOPE["aliases"].get(name, name) for name in people))
+
+
+def _everyone(song):
+    """All the people who may be heard on a song, with rap groups split into their members."""
+    members = {(group["name"], group.get("album")): group["members"] for group in SCOPE["groups"]}
+    people = []
+    for name in [song.artist, *song.guests, *song.vocalists]:
+        usual_members = members.get((name, None), [name])
+        people += members.get((name, song.album), usual_members)
+    return list(dict.fromkeys(people))
+
+
+def aliases(name):
+    """The other names someone goes by."""
+    return [alias for alias, usual in SCOPE["aliases"].items() if usual == name]
 
 
 def _fill(lists, extra):

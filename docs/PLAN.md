@@ -1,6 +1,6 @@
 # Stan: project plan
 
-Version 3, 2026-12-24. The decisions in section 8 are settled, and section 7 shows how far
+Version 4, 2026-12-24. The decisions in section 8 are settled, and section 7 shows how far
 the work has got.
 
 Stan is a data-driven story of Eminem's lyrics from 1996 to 2026. It is built on a
@@ -72,7 +72,7 @@ re-run cleanly when one arrives.
 | Wikipedia | Confirms which songs count; guests and producers MusicBrainz lacks; chart peaks | Open API | In use |
 | Genius official API | Samples, page views, fan and artist annotations | Free token | Needs the token |
 | Last.fm | Listener and play counts, mood tags | Free key | Needs the key |
-| Labeling by hand | Who raps which verse, fan beliefs, a small test set | A few hours | Next |
+| Labeling by hand | Who raps which verse, fan beliefs, a small test set | A few hours | Page ready, labels next |
 
 Not used:
 
@@ -84,8 +84,9 @@ Not used:
 
 ### What the LRCLIB test showed
 
-This test came before the corpus was built. The test covered 18 songs released from 1999 to 2024. The search returns at most 20
-versions per song, so it looked at 360 versions, 350 of them time-synced.
+This test came before the corpus was built. It covered 18 songs released from 1999 to 2024.
+The search returns at most 20 versions per song, so it looked at 360 versions, 350 of them
+time-synced.
 
 - **Coverage:** all 18 songs have time-synced lyrics.
 - **Completeness:** word counts were within 1% of published figures for *Godzilla*
@@ -99,11 +100,12 @@ versions per song, so it looked at 360 versions, 350 of them time-synced.
   | *Godzilla* | 7.25 | 6.87–7.31 | 7.5 |
   | *Rap God* | 6.25 | 6.19–6.38 | 6.46 |
 
-- **No verse labels:** none of the 360 versions mark sections or performers, so we
-  have to work out who raps what.
+- **Hardly any verse labels:** none of the 360 versions mark sections or performers. In the
+  finished corpus, 17 of the 429 songs with lyrics name a performer in a heading. For the rest
+  we have to work out who raps what.
 - **Versions are messy:** 31 of the 350 synced versions have timestamps that run past
   their own stated length. Picking a good version per song is a required step.
-- **Word timing exists for 166 songs** in the finished corpus. With it, *Rap God*'s fastest
+- **Word timing exists for 164 songs** in the finished corpus. With it, *Rap God*'s fastest
   15 seconds come to 100 words, against the 97 Guinness published.
 
 ### Design choices
@@ -111,13 +113,14 @@ versions per song, so it looked at 360 versions, 350 of them time-synced.
 - **The basic unit is a section** (a verse or hook) **plus who performs it.** Results
   roll up to song, album, year and era. This keeps guest verses and sung hooks out of
   "Eminem's themes" and makes solo-versus-guest comparisons possible.
-- **Who raps what:** an LLM proposes sections and performers from the lyrics, credits
-  and timestamps. The songs with more than one credited performer are then checked by hand in
-  a simple labeling view. There are 270 of them, more than the 200 first guessed, so the view
-  should show the ones the LLM is least sure of first.
+- **Who raps what:** an LLM proposes sections and performers from the lyrics and credits.
+  (Pauses in the timing don't line up with new stanzas, so the models don't see it.) The 301
+  songs with more than one performer are then checked by hand on a labeling page, which shows
+  the ones the models are least sure of first.
 - **One version per song:** the explicit album version, dated by first official
   release. We compare LRCLIB's versions, keep the text they agree on, and reject any
-  whose timestamps don't fit the song's length.
+  whose timestamps don't fit the song's length. That text is the only source of the words.
+  Times are matched onto it, because some of the timing files are censored.
 - **Lyrics stay local.** They are ignored by Git, with a pre-commit check as a
   backstop. The one exception is a private Colab session, where the models read them.
   Those notebooks are committed without outputs. The site shows only derived numbers and
@@ -131,23 +134,28 @@ versions per song, so it looked at 360 versions, 350 of them time-synced.
 No paid AI services. Open-weight models do all the LLM work as batch jobs on a Colab GPU,
 and we save their answers as tables.
 
-| Model | Job | Download | GPU it should fit on |
+| Model | Job | Download | GPU it should run on |
 |---|---|---|---|
-| [Gemma 4 31B](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct), Google | Main reader: sections, themes, summaries | 23 GB compressed, 63 GB full | A100 compressed (40 GB works, 80 GB is roomier), G4 (96 GB) full |
-| [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), Alibaba | Second opinion on the same verses | 47 GB compressed, 60 GB in 8-bit | A100 or H100 (80 GB) compressed, G4 for either |
-| [Mistral Small 4](https://huggingface.co/mistralai/Mistral-Small-4-119B-2603-NVFP4), Mistral | Backup if the others refuse explicit lyrics | 71 GB compressed | G4 |
+| [Gemma 4 31B](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct), Google | Main reader: sections, themes, summaries | 23 GB | A100, H100 or G4 |
+| [Qwen3.8 27B](https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4), Alibaba | Second opinion on the same songs | 20 GB | A100, H100 or G4 |
+| [Mistral Small 4](https://huggingface.co/mistralai/Mistral-Small-4-119B-2603-NVFP4), Mistral | Backup if the others refuse explicit lyrics | 71 GB | G4 |
 
-All three are free to use under the Apache 2.0 license.
+All three are compressed versions, and all are free to use under the Apache 2.0 license.
+[`run_models.ipynb`](../notebooks/run_models.ipynb) runs any of them.
 
 - **Why Gemma leads:** it had the best score of any open model in LALA (October 2026), where
   experts graded answers about literature and language. It beat DeepSeek R1, which is more
-  than 20 times its size. Qwen4 came out later and wasn't in that test.
-- **Pop culture:** Gemma and Qwen4 score highest on this among the Colab-sized models we
-  looked up on the UGI leaderboard.
-- **Refusals are the main risk.** The same leaderboard gives both of them only 1 to 2.5 out
-  of 10 for willingness on touchy prompts. Mistral Small 4 gets just over 4.
-- **So the first job is a trial.** Each model reads the same 30 or so verses, including some of
-  the most explicit. We compare refusals, and agreement with labels made by hand.
+  than 20 times its size. Qwen3.8 wasn't in that test.
+- **Why Qwen3.8 is second, not Qwen4:** it runs on the same A100 as Gemma. Qwen4 needs an H100
+  or G4, and no release of vLLM, the program that runs the models, supports it yet. We can add
+  it when one does.
+- **Pop culture:** Gemma scores highest of the three on this on the UGI leaderboard, and Qwen3.8
+  lowest, so Gemma's word counts first.
+- **Refusals are the main risk.** The same leaderboard rates willingness on touchy prompts out
+  of 10. Gemma gets 1 to 2.5, Qwen3.8 gets 3 to 4, and Mistral Small 4 just over 4.
+- **So the first job is a trial.** Each model splits the same 28 songs, about 100 verses,
+  including some of the most violent. We compare refusals, and agreement with labels made by
+  hand.
 - **Size limit:** the largest GPU Colab offers has 96 GB. DeepSeek V4 Flash (160 GB) and
   anything bigger won't fit.
 - **Plans:** a third-party guide says the H100 and G4 have needed Pro+ since August 2026.
@@ -269,10 +277,12 @@ Computational Humanities Research.
 
 Done on 2026-12-24, except the last two steps:
 
-1. The old project is tagged `stanlyric-final`, so it stays easy to find.
+1. The old project is the commit before Stan's first one, tagged `stanlyric-final` on this
+   computer.
 2. Its files are in `archive/`, which exists only on this computer. Git ignores the folder.
 3. Its code is gone from `main`.
-4. **Still to do:** clear the old data files out of GitHub's history.
+4. The old data files are out of GitHub's history. **Still to do:** one old notebook there
+   shows part of a song's lyrics in its output.
 5. **Still to do:** rename the GitHub repo to `stan`. GitHub redirects the old links.
 
 Ideas to carry over, rewritten small:
@@ -292,8 +302,9 @@ Layout:
 
 ```text
 stan/
-|-- src/stan/     # sources and corpus now; craft, themes, people, network, llm, export to come
-|-- notebooks/    # 01_corpus_audit now, up to 07_fan_beliefs_scorecard
+|-- src/stan/     # sources, corpus and sections now; craft, themes, people, network, export to come
+|-- notebooks/    # run_models for Colab; 01_corpus_audit now, up to 07_fan_beliefs_scorecard
+|-- labels/       # labels made by hand: line numbers and names, no lyrics
 |-- site/         # SvelteKit app, to come
 |-- docs/         # PLAN.md, fan_priors.md, data_card.md; codebook.md to come
 |-- tests/
@@ -312,7 +323,7 @@ Sizes are guesses, in working sessions.
 |---|---|---|---|
 | 0. Reset and fan beliefs | Repo archived, renamed and set up; `docs/fan_priors.md` written and locked | 1 | Set up. Beliefs drafted, waiting for a fan's edits; repo not renamed yet |
 | 1. Collect | Song table with dates and credits; at least 95% of album songs have lyrics and timing; coverage report | 2–3 | **Done 2026-12-24:** 100% have lyrics, 98.2% have timing |
-| 2. Structure | Colab notebook working and models tried out; every song split into sections with performers; 100 verses labeled by hand | 2 | |
+| 2. Structure | Colab notebook working and models tried out; every song split into sections with performers; 100 verses labeled by hand | 2 | Code ready 2026-12-24. Next: run the trial on Colab and label its 28 songs |
 | 3. Craft | Speed, rhyme, vocabulary and profanity numbers checked against earlier studies | 2 | |
 | 4. Themes over time | All three model types, eras, personas and people; first scorecard | 3–4 | |
 | 5. Collaborations, popularity and summaries | Networks, solo-versus-guest comparison, popularity; song, album and era summaries; data files ready for the site | 2 | |

@@ -75,34 +75,7 @@ def test_no_words_means_no_version(text):
     assert lyrics.pick_version([empty], 200) is None
 
 
-def test_a_line_ends_where_the_next_begins_or_the_vocals_pause():
-    synced = "[00:01.00] one two\n[00:03.50] three\n[00:05.00]\n[00:30.00] four"
-    lines, words = lyrics.read_timing({"synced": synced, "word_timed": False})
-    assert [(line["start"], line["end"]) for line in lines] == [(1, 3.5), (3.5, 5), (30, None)]
-    assert words == []
-
-
-WORD_FILE = """
-lines:
-- {text: one two, start_ms: 1000, end_ms: 1900, words: [
-    {text: 'one ', start_ms: 1000}, {text: two, start_ms: 1500}]}
-- {text: No, start_ms: 3500, end_ms: 4000, words: [{text: No, start_ms: 3500}]}
-"""
-
-
-def test_a_word_file_supplies_both_lines_and_words():
-    version = {"words": 3, "word_timed": True, "word_file": WORD_FILE, "synced": ""}
-    lines, words = lyrics.read_timing(version)
-    assert [(line["start"], line["end"]) for line in lines] == [(1, 1.9), (3.5, 4)]
-    assert [(word["line"], word["start"], word["text"]) for word in words] == [
-        (1, 1, "one"),
-        (1, 1.5, "two"),
-        (2, 3.5, "No"),
-    ]
-
-
-def test_a_word_file_for_a_shorter_text_is_ignored():
-    synced = "[00:01.00] one two three four five six"
-    version = {"words": 6, "word_timed": True, "word_file": WORD_FILE, "synced": synced}
-    lines, words = lyrics.read_timing(version)
-    assert len(lines) == 1 and words == []
+def test_the_other_versions_come_along_to_lend_their_stanzas():
+    one_block, stanzas = version(VERSE), version(VERSE.replace("seven", "\n\nseven"))
+    best = lyrics.pick_version([one_block, one_block, stanzas], 200)
+    assert best["others"] == [VERSE, stanzas["plainLyrics"]]
