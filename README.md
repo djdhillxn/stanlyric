@@ -9,10 +9,13 @@ it, and who he raps with, and whether the data agrees with what his fans believe
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/). It installs the right Python version for you.
+You need [Conda](https://docs.conda.io/). Create the `stan` environment with Python 3.12 and
+install the package:
 
 ```bash
-uv sync
+conda create -n stan python=3.12 -y
+conda activate stan
+pip install -e ".[dev]"
 ```
 
 Turn on the commit check, which stops lyrics and other data files from being committed:
@@ -24,7 +27,7 @@ git config core.hooksPath .githooks
 ## Build the corpus
 
 ```bash
-uv run python -m stan.corpus
+python -m stan.corpus
 ```
 
 This saves tables of 442 songs and 52 skits to `data/processed`: dates, credits, lyrics and
@@ -43,7 +46,7 @@ checking. No API key is needed.
 1. Write the questions for the models:
 
    ```bash
-   uv run python -m stan.sections ask
+   python -m stan.sections ask
    ```
 
 2. Open [`run_models.ipynb`](notebooks/run_models.ipynb) in
@@ -53,26 +56,26 @@ checking. No API key is needed.
 3. Split the 28 trial songs by hand. This opens a page in your browser:
 
    ```bash
-   uv run python -m stan.sections label
+   python -m stan.sections label
    ```
 
 4. See how well each model did:
 
    ```bash
-   uv run python -m stan.sections score
+   python -m stan.sections score
    ```
 
 5. Check the songs most likely to be wrong. This opens the same page, and it is done when 98% of
    lines should name the right performers:
 
    ```bash
-   uv run python -m stan.sections check
+   python -m stan.sections check
    ```
 
 6. Save the result as `data/processed/sections.parquet`:
 
    ```bash
-   uv run python -m stan.sections build
+   python -m stan.sections build
    ```
 
 The labels are saved in `labels/sections.csv`. They hold line numbers and names but no lyrics,
@@ -81,14 +84,14 @@ so they belong in Git.
 ## Work on it
 
 ```bash
-uv run pytest
+pytest
 ```
 
 ```bash
-uv run ruff check
+ruff check
 ```
 
-The notebooks run with the Python in `.venv`.
+The notebooks run with the `stan` Conda environment.
 
 ## StanLyric
 

@@ -8,6 +8,9 @@
 # Python and notebooks
 __pycache__/
 *.py[cod]
+*.egg-info/
+build/
+dist/
 .venv/
 .ipynb_checkpoints/
 .jupyter-runtime/

@@ -398,7 +398,7 @@ stan/
 `-- archive/      # local only: old StanLyric files
 ```
 
-Tooling: `uv`, Python 3.12, ruff, pytest and DuckDB. The PyStan library also imports as `stan`,
+Tooling: Conda, Python 3.12, ruff, pytest and DuckDB. The PyStan library also imports as `stan`,
 which only matters if we ever use it.
 
 ## 10. References

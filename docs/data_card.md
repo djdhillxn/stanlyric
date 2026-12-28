@@ -157,7 +157,7 @@ from this project includes them beyond short quotes. The site and notebooks use 
 numbers only.
 
 To add a new album, put its MusicBrainz release in `scope.toml` and run
-`uv run python -m stan.corpus --refresh`.
+`python -m stan.corpus --refresh`.
 
 [cmu]: https://github.com/cmusphinx/cmudict
 [mcflow]: https://github.com/Computational-Cognitive-Musicology-Lab/MCFlow
