@@ -10,14 +10,15 @@ from pathlib import Path
 from threading import Lock
 
 from stan.sections.questions import TRIAL, TYPES
+from stan.sections.score import find_doubts, songs_needed
 from stan.sections.sheets import SOMEONE_ELSE
 from stan.sections.splits import (
-    by_line,
     load_labels,
     load_model_splits,
     opinions,
     save_label,
     tidy,
+    with_named,
 )
 
 PAGE = Path(__file__).with_name("label.html")
@@ -30,28 +31,19 @@ def trial_songs(sheets):
 
 
 def songs_to_check(sheets):
-    """Every song with several performers, starting with those the models are least sure of."""
+    """The songs to check until enough lines are right, the riskiest first.
+
+    Songs that are already labeled come last.
+    """
     labels, splits = load_labels(sheets), load_model_splits(sheets)
-    songs = []
-    for id, sheet in sheets.items():
-        if len(sheet["performers"]) > 1:
-            answers = opinions(splits, id)
-            start = answers[0][1] if answers else _rough_split(sheet)
-            other = {"model": answers[1][0], "sections": answers[1][1]} if answers[1:] else None
-            songs.append((_doubt(sheet, answers), _entry(sheet, labels, start, other)))
-    return [entry for _, entry in sorted(songs, key=lambda song: -song[0])]
-
-
-def _doubt(sheet, answers):
-    """The share of lines where the first two models disagree on who performs, or one is unsure."""
-    if not answers:
-        return 1
-    lines = zip(*[by_line(split, sheet) for _, split in answers[:2]], strict=True)
-    doubtful = [
-        not all(s["sure"] for s in line) or line[0]["performers"] != line[-1]["performers"]
-        for line in lines
-    ]
-    return sum(doubtful) / len(doubtful)
+    needed = songs_needed(find_doubts(sheets, labels, splits))
+    entries = []
+    for id in needed + [id for id in labels if len(sheets[id]["performers"]) > 1]:
+        answers = opinions(splits, id)
+        start = answers[0][1] if answers else _rough_split(sheets[id])
+        other = {"model": answers[1][0], "sections": answers[1][1]} if answers[1:] else None
+        entries.append(_entry(sheets[id], labels, start, other))
+    return entries
 
 
 def _entry(sheet, labels, start, other=None):
@@ -59,7 +51,7 @@ def _entry(sheet, labels, start, other=None):
     names = [*sheet["performers"], SOMEONE_ELSE]
     return sheet | {
         "names": names,
-        "sections": label or start,
+        "sections": label or with_named(start, sheet),
         "saved": label is not None,
         "other": other,
     }

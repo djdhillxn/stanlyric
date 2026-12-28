@@ -13,6 +13,7 @@ import pandas as pd
 
 from stan.corpus.lines import lay_out, parse_stamps
 from stan.corpus.songs import SCOPE, aliases, core_title, song_key
+from stan.corpus.words import describe_words, find_repeats
 from stan.sources import lrclib
 from stan.text import plain
 
@@ -21,12 +22,13 @@ SWEARING = re.compile(
     r"\w*fuck[\w']*|\w*shit[\w']*|bitch[\w']*|nigg[\w']*|ass|dick[\w']*|puss(?:y|ies)|hoes?"
 )
 CLOSE_ENOUGH = 3  # seconds between a version's length and the official recording's
+LINE_COLUMNS = "song_id line stanza heading named start end repeated text".split()
+WORD_COLUMNS = "song_id line word start text spelling sounds syllables guessed ad_lib".split()
 
 
 def build_lyrics(songs, refresh=False):
-    """Return three tables: one row per song with lyrics, per line and per timed word."""
+    """Return three tables: one row per song with lyrics, per line and per word."""
     client = lrclib.make_client(refresh)
-    songs = songs[~songs["is_skit"]]
     with ThreadPoolExecutor(4) as pool:
         found = list(pool.map(lambda song: find_versions(client, song), songs.itertuples()))
 
@@ -35,15 +37,13 @@ def build_lyrics(songs, refresh=False):
         best = pick_version(versions, song.seconds)
         if not best:
             continue
-        people = {name.lower() for p in song.performers for name in [p, *aliases(p)]}
+        people = {name.lower(): p for p in song.performers for name in [p, *aliases(p)]}
         song_lines, song_words, precision = lay_out(best, people)
         lines.append(song_lines.assign(song_id=song.song_id))
-        if precision == "word":
-            words.append(song_words.assign(song_id=song.song_id))
+        words.append(song_words.assign(song_id=song.song_id))
         lyrics.append(
             {
                 "song_id": song.song_id,
-                "words": len(_words(" ".join(song_lines["text"]))),
                 "timed": precision is not None,
                 "word_timed": precision == "word",
                 "lrclib_id": best["lrclib_id"],
@@ -51,14 +51,20 @@ def build_lyrics(songs, refresh=False):
                 "agreeing": best["agreeing"],
             }
         )
-    lines, words = (pd.concat(tables, ignore_index=True) for tables in (lines, words))
-    line_columns = ["song_id", "line", "stanza", "heading", "start", "end", "text"]
-    return pd.DataFrame(lyrics), lines[line_columns], words[["song_id", "line", "start", "text"]]
+    words = describe_words(pd.concat(words, ignore_index=True))
+    repeats = find_repeats(words).assign(repeated=True)
+    lines = pd.concat(lines).merge(repeats, on=["song_id", "line"], how="left")
+    lines["repeated"] = lines["repeated"].notna()
+    lyrics = pd.DataFrame(lyrics)
+    lyrics.insert(1, "words", lyrics["song_id"].map(words["song_id"].value_counts()))
+    return lyrics, lines[LINE_COLUMNS], words[WORD_COLUMNS]
 
 
 def find_versions(client, song):
     """Every LRCLIB version of a song, searched under its own artist and under Eminem."""
-    filed_as = SCOPE["lrclib"].get(song.title, {})
+    filed_as = SCOPE["lrclib"].get(song.song_id, {})
+    if "ids" in filed_as:
+        return [lrclib.entry(client, id) for id in filed_as["ids"]]
     title = filed_as.get("title", song.title)
     artists = [filed_as["artist"]] if "artist" in filed_as else [song.artist, "Eminem"]
     query = re.sub(r"[()\[\]]", " ", core_title(title))
@@ -91,6 +97,7 @@ def pick_version(versions, seconds):
 
     usual = max(votes, key=support)
     choices = [c for c in choices if c["wording"] in votes and _same_song(c["wording"], usual)]
+    texts = list(dict.fromkeys(choice["text"] for choice in choices))
 
     # Censored entries often outnumber the original.
     most_swearing = max(c["swear_words"] for c in choices)
@@ -103,8 +110,7 @@ def pick_version(versions, seconds):
         return choice["timed"], shared, choice["words"], choice["word_timed"], close_in_length
 
     best = max(choices, key=quality)
-    others = list(dict.fromkeys(choice["text"] for choice in choices))
-    return best | {"agreeing": votes[best["wording"]], "others": others}
+    return best | {"agreeing": votes[best["wording"]], "texts": texts}
 
 
 def _same_song(one, other):

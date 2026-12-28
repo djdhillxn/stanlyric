@@ -1,0 +1,232 @@
+# Dated events in Eminem's life, to set against changes in the lyrics.
+#
+# Each date is as exact as its source: a day, a month or a year. The song table already has the
+# release dates, so an album is only here if it ended a long break.
+
+[[events]]
+date = "1972-10-17"
+kind = "family"
+what = "Marshall Bruce Mathers III is born in St. Joseph, Missouri"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "1991"
+kind = "loss"
+what = "His uncle Ronnie, who gave him his first rap record, dies"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "1995-12-25"
+kind = "family"
+what = "His daughter Hailie is born"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "1997-10-24"
+kind = "career"
+what = "He comes second at the Rap Olympics in Los Angeles, and his tape gets to Dr. Dre"
+source = "https://en.wikipedia.org/wiki/Rap_Olympics"
+
+[[events]]
+date = "1998-03-09"
+kind = "career"
+what = "He signs with Dr. Dre's label Aftermath and with Interscope"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "1999-06-14"
+kind = "family"
+what = "He marries Kim Scott"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "1999-09"
+kind = "court"
+what = "His mother sues him for $10 million over what he says about her"
+source = "https://abcnews.go.com/Entertainment/story?id=115656"
+
+[[events]]
+date = "2000-06-04"
+kind = "court"
+what = "A confrontation outside a nightclub in Warren, Michigan, leads to gun and assault charges"
+source = "https://www.cbsnews.com/news/eminem-gets-two-years-probation"
+
+[[events]]
+date = "2000-09-13"
+kind = "politics"
+what = "Lynne Cheney attacks his lyrics at a Senate hearing"
+source = "https://www.salon.com/2000/09/14/slim_cheney"
+
+[[events]]
+date = "2001-02-21"
+kind = "career"
+what = 'He performs "Stan" with Elton John at the Grammys'
+source = "https://www.xxlmag.com/today-hip-hop-history-eminem-performs-stan-elton-john-43rd-grammy-awards/"
+
+[[events]]
+date = "2001-04-10"
+kind = "court"
+what = "He gets two years of probation for carrying a concealed weapon"
+source = "https://www.cbsnews.com/news/eminem-gets-two-years-probation"
+
+[[events]]
+date = "2001-10-05"
+kind = "family"
+what = "He and Kim divorce"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "2002"
+kind = "feud"
+what = "The Source gives The Eminem Show four mics out of five, and a feud with Benzino begins"
+source = "https://en.wikipedia.org/wiki/Benzino"
+
+[[events]]
+date = "2002-11-08"
+kind = "film"
+what = "8 Mile opens in American cinemas"
+source = "https://en.wikipedia.org/wiki/8_Mile_(film)"
+
+[[events]]
+date = "2003-03-23"
+kind = "film"
+what = '"Lose Yourself" is the first rap song to win an Oscar'
+source = "https://en.wikipedia.org/wiki/75th_Academy_Awards"
+
+[[events]]
+date = "2003-04"
+kind = "feud"
+what = 'Ja Rule attacks him, 50 Cent and Dr. Dre on "Loose Change"'
+source = "https://en.wikipedia.org/wiki/Ja_Rule"
+
+[[events]]
+date = "2003-10-17"
+kind = "court"
+what = "A judge dismisses a classmate's lawsuit over \"Brain Damage\", partly in rhyme"
+source = "https://en.wikipedia.org/wiki/Deborah_Servitto"
+
+[[events]]
+date = "2003-11"
+kind = "feud"
+what = "The Source plays a tape from his youth with racist lyrics"
+source = "https://www.foxnews.com/story/magazine-accuses-eminem-of-racism"
+
+[[events]]
+date = "2004-10-12"
+kind = "feud"
+what = 'Michael Jackson objects to the "Just Lose It" video, and BET drops it'
+source = "https://www.foxnews.com/story/jacko-ban-eminem-video"
+
+[[events]]
+date = "2004-10-26"
+kind = "politics"
+what = 'The video for "Mosh" comes out a week before the presidential election'
+source = "https://en.wikipedia.org/wiki/Mosh_(song)"
+
+[[events]]
+date = "2005-08-16"
+kind = "health"
+what = "He cancels his European tour, and two days later is in rehab for sleep medication"
+source = "https://www.cbsnews.com/news/rapper-eminem-in-rehab"
+
+[[events]]
+date = "2006-01-14"
+kind = "family"
+what = "He marries Kim again"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "2006-04-05"
+kind = "family"
+what = "He files for divorce, which is final in December"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "2006-04-11"
+kind = "loss"
+what = "His best friend Proof is shot dead"
+source = "https://en.wikipedia.org/wiki/Proof_(rapper)"
+
+[[events]]
+date = "2007-12"
+kind = "health"
+what = "He nearly dies of a methadone overdose"
+source = "https://en.wikipedia.org/wiki/Relapse_(Eminem_album)"
+
+[[events]]
+date = "2008-04-20"
+kind = "health"
+what = "He gets sober"
+source = "https://en.wikipedia.org/wiki/Eminem"
+
+[[events]]
+date = "2009-05-15"
+kind = "career"
+what = "Relapse ends a break of four and a half years between studio albums"
+source = "https://en.wikipedia.org/wiki/Relapse_(Eminem_album)"
+
+[[events]]
+date = "2009-07-30"
+kind = "feud"
+what = 'He answers Mariah Carey with "The Warning"'
+source = "https://en.wikipedia.org/wiki/The_Warning_(Eminem_song)"
+
+[[events]]
+date = "2017-10-10"
+kind = "politics"
+what = "He attacks President Trump in a freestyle at the BET Hip Hop Awards"
+source = "https://www.cbsnews.com/news/eminem-trump-rap-2017-cypher-bet-hip-hop-awards"
+
+[[events]]
+date = "2018-09-03"
+kind = "feud"
+what = 'Machine Gun Kelly releases "Rap Devil", and "Killshot" follows eleven days later'
+source = "https://en.wikipedia.org/wiki/Rap_Devil"
+
+[[events]]
+date = "2020-02-09"
+kind = "career"
+what = 'He performs "Lose Yourself" at the Oscars, 17 years after it won'
+source = "https://en.wikipedia.org/wiki/Lose_Yourself"
+
+[[events]]
+date = "2022-02-13"
+kind = "career"
+what = "He plays the Super Bowl halftime show with Dr. Dre and others"
+source = "https://en.wikipedia.org/wiki/Super_Bowl_LVI_halftime_show"
+
+[[events]]
+date = "2022-11-05"
+kind = "career"
+what = "He joins the Rock & Roll Hall of Fame"
+source = "https://www.nbcnews.com/pop-culture/awards/eminem-dolly-parton-lionel-richie-inducted-rock-roll-hall-fame-rcna55856"
+
+[[events]]
+date = "2024-01-26"
+kind = "feud"
+what = 'He goes after Benzino again on "Doomsday Pt. 2"'
+source = "https://www.complex.com/music/a/backwoodsaltar/eminem-benzino-coi-leray-diss-doomsday-pt-2"
+
+[[events]]
+date = "2024-05-18"
+kind = "family"
+what = "Hailie gets married"
+source = "https://www.tmz.com/2024/05/20/eminem-daughter-hailie-jade-scott-married-evan-mcclintock-dad-dance/"
+
+[[events]]
+date = "2024-12-02"
+kind = "loss"
+what = "His mother, Debbie Nelson, dies"
+source = "https://www.nbcnews.com/pop-culture/pop-culture-news/eminems-mother-debbie-nelson-dies-69-rcna182671"
+
+[[events]]
+date = "2025-03"
+kind = "family"
+what = "He becomes a grandfather"
+source = "https://globalnews.ca/news/11116343/eminem-grandpa-hailie-jade-baby-boy/"
+
+[[events]]
+date = "2025-08-07"
+kind = "film"
+what = "The documentary Stans opens in cinemas"
+source = "https://en.wikipedia.org/wiki/Stans_(film)"

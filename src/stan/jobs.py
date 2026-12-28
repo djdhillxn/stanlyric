@@ -17,15 +17,20 @@ JOBS = ROOT / "data" / "jobs"
 ANSWERS = ROOT / "data" / "answers"
 
 
-def question(id, instructions, content, schema, trial=False):
-    """One line of a job. Its key changes with its wording, so old answers can't be reused."""
+def question(id, text_id, instructions, content, schema, trial=False):
+    """One line of a job, about the lyrics that `text_id` stands for.
+
+    The key changes with the instructions and the form of the answer, so old answers can't be
+    mistaken for new ones.
+    """
     messages = [
         {"role": "system", "content": instructions},
         {"role": "user", "content": content},
     ]
-    wording = json.dumps([messages, schema], sort_keys=True)
+    wording = json.dumps([instructions, schema], sort_keys=True)
     key = hashlib.sha256(wording.encode()).hexdigest()[:12]
-    return {"id": id, "key": key, "trial": trial, "messages": messages, "schema": schema}
+    names = {"id": id, "text_id": text_id, "key": key, "trial": trial}
+    return names | {"messages": messages, "schema": schema}
 
 
 def save_job(name, questions):
@@ -41,17 +46,18 @@ def save_job(name, questions):
 def load_answers(name):
     """Every model's latest answer to each question of a job, whatever its file is called.
 
-    Answers to a question that has since been reworded are left out. `answer` is empty where the
-    model never gave a usable one, and `problem` says why.
+    Answers to old instructions are left out. Answers about an older text of the lyrics are kept,
+    with its ID. `answer` is empty where the model never gave a usable one, and `problem` says why.
     """
     asked = {(q["id"], q["key"]) for q in _read(JOBS / f"{name}.jsonl")}
     rows = [row for path in sorted(ANSWERS.glob("*.jsonl")) for row in _read(path)]
+    # The last one counts, so usable answers go last.
     latest = {
         (row["model"], row["id"]): row
-        for row in sorted(rows, key=lambda row: row["time"])
+        for row in sorted(rows, key=lambda row: (row["answer"] is not None, row["time"]))
         if row["job"] == name and (row["id"], row["key"]) in asked
     }
-    columns = ["model", "id", "answer", "problem"]
+    columns = ["model", "id", "text_id", "answer", "problem"]
     return pd.DataFrame(latest.values(), columns=columns)
 
 

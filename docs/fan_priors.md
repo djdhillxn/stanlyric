@@ -14,6 +14,8 @@ welcome, but they go in the last section and are reported separately.
 
 - **Whose words:** only sections Eminem performs himself. Guest verses and sung hooks by
   other people don't count.
+- **Which words:** ad-libs, printed in brackets, don't count, and a line that repeats an
+  earlier one counts once.
 - **Which songs:** his 12 studio albums with their bonus tracks, unless a belief says
   otherwise. Skits are left out.
 - **What we compare:** one number per song, averaged over an album or period. A "theme
@@ -24,8 +26,8 @@ welcome, but they go in the last section and are reported separately.
 - **Not detected:** anything else, including "too few verses to tell".
 - **"Peaks on" an album** means that album ranks first and is clearly above the average of
   the others.
-- **Luck:** with about 25 beliefs, one could pass by chance, so we also report how many
-  still pass after correcting for that.
+- **Luck:** with 30 beliefs, one could pass by chance, so we also report how many still pass
+  after correcting for that.
 
 Theme beliefs get a separate verdict from each of the three topic models. The theme codebook
 is written after this list is locked, and it has to include the themes named here.
@@ -128,14 +130,35 @@ confessional) or Eminem (the skilled battle rapper).
     between November 2004 and May 2009.
     Already studied: no. Critics draw a line there too.
 
-## Beliefs the lyrics can't settle
+## How he sounds
 
-These are common opinions, but they are about sound, so our data can't test them:
+These need recordings, so they only count if the voice pilot (phase 4) shows that we can
+measure them, and only for songs we have. The last two are claims he made himself,
+on [a podcast with his manager][podcast].
 
-- The accents on *Relapse* are too much.
-- He shouts his way through *Recovery*.
-- The beats let *Revival* down.
+26. **The accents on *Relapse* are too much.**
+    Test: how far his vowels are from where they usually sit peaks on that album. That can
+    show how strong the accents are, not whether they're too much.
+    Already studied: no.
+27. **He shouts his way through *Recovery*.**
+    Test: share of his lines that sound shouted peaks on that album.
+    Already studied: no.
+28. **The beats let *Revival* down.**
+    Test: with his voice taken out, how different the music is from his albums of 1999–2002
+    peaks on that album. That can show whether the beats stand out, not whether they're bad.
+    Already studied: no.
+29. **Ringing in his ears made him push more mid-range into his voice around
+    *The Marshall Mathers LP 2*.**
+    Test: share of his voice's energy between 1,000 and 4,000 Hz peaks on that album. We
+    compare it with the guests on each album, so that the mixing doesn't count.
+    Already studied: no.
+30. **On *The Marshall Mathers LP 2* he left no gaps to breathe.**
+    Test: share of his verses that is silence, counting pauses over a fifth of a second. It
+    has to be the lowest of all his albums, and clearly below the average of the others.
+    Already studied: no.
 
 ## Added after locking
 
 Nothing yet.
+
+[podcast]: https://hotnewhiphop.com/422183-eminem-talks-about-his-voice-and-flow-changing-on-mmlp-2-news

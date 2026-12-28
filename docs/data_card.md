@@ -1,7 +1,7 @@
 # Data card
 
 What is in the Stan corpus, where it comes from, and how far to trust it. Numbers are from
-the build on 2026-12-24. The [audit notebook](../notebooks/01_corpus_audit.ipynb) recomputes
+the build on 2026-12-27. The [audit notebook](../notebooks/01_corpus_audit.ipynb) recomputes
 the coverage figures.
 
 ## At a glance
@@ -15,8 +15,8 @@ the coverage figures.
 | **All** | **442** | **97.1%** | **89.8%** | **37.1%** |
 
 The songs run from *Infinite* (November 1996) to a guest verse on IDK's *WELCOME* (November
-2026) and hold about 365,000 words, counting everyone on each song. Another 52 skits are
-listed but have no lyrics.
+2026) and hold about 365,000 words, counting everyone on each song. There are also 52 skits,
+which stay out of the rap statistics. 49 of them have words, about 5,300 in all.
 
 ## What counts
 
@@ -26,7 +26,8 @@ listed but have no lyrics.
   Wikipedia lists it too.
 - **Decisions made by hand** are in [`scope.toml`](../src/stan/corpus/scope.toml), each with
   its reason: 16 songs added, 15 left out and 16 details corrected. The file also lists who
-  was in each rap group, and the other names people go by.
+  was in each rap group, the other names people go by, and who is behind the legal names in
+  songwriting credits.
 - **Left out:** leaks, unreleased songs, bootlegs, mash-ups, concerts, and remixes that only
   repeat the original's words. The 199 tracks that only MusicBrainz lists are saved in
   `left_out.parquet` for a second look.
@@ -35,9 +36,10 @@ listed but have no lyrics.
 
 | Source | Used for |
 |---|---|
-| [MusicBrainz](https://musicbrainz.org) | Track lists, release dates, credits |
-| [Wikipedia](https://en.wikipedia.org) | Confirming songs; guests and producers MusicBrainz lacks |
+| [MusicBrainz](https://musicbrainz.org) | Track lists, release dates, credits, recording codes and links |
+| [Wikipedia](https://en.wikipedia.org) | Confirming songs; guests, producers and writers MusicBrainz lacks; most life events |
 | [LRCLIB](https://lrclib.net) | Lyrics and timing |
+| [CMU Pronouncing Dictionary][cmu], from Carnegie Mellon University | How words sound |
 
 Every response is saved in `data/raw`, so a rebuild takes about half a minute. A full refresh
 takes about half an hour because MusicBrainz allows one request per second.
@@ -48,10 +50,11 @@ All in `data/processed`, joined by `song_id`.
 
 | Table | One row per | Columns |
 |---|---|---|
-| `songs` | Song or skit | Title, artist, guests, performers, tier, album, disc, track, release date, year, length, skit flag, MusicBrainz ID, vocalists, producers, writers, samples |
-| `lyrics` | Song with lyrics | Word count, whether it has line and word timing, LRCLIB ID, how many versions LRCLIB has and how many share this text |
-| `lines` | Line of lyrics | Line number, stanza, heading above it, start, end, text |
-| `words` | Word, for songs with word timing | Line number, start, text |
+| `songs` | Song or skit | Title, artist, guests, performers, tier, album, disc, track, release date, year, length, skit flag, MusicBrainz ID, vocalists, producers, writers, samples, recording codes, links |
+| `lyrics` | Song or skit with lyrics | Word count, whether it has line and word timing, LRCLIB ID, how many versions LRCLIB has and how many share this text |
+| `lines` | Line of lyrics | Line number, stanza, heading above it, who performs it if a heading says so, start, end, whether it repeats an earlier line, text |
+| `words` | Word | Line and word number, start for songs with word timing, text, usual spelling, sounds, syllables, whether the sounds are a guess, whether it is an ad-lib |
+| `events` | Event in his life | Date, kind, what happened, source |
 | `sections` | Verse, hook or other section, once the models have run | Type, performers, first and last line, start, end, whether the model was sure, and who made the split |
 | `left_out` | Track only MusicBrainz lists | Title, performers, release, date |
 
@@ -62,8 +65,30 @@ All in `data/processed`, joined by `song_id`.
 - `artist` is whoever the song is credited to first, so Eminem is under `guests` in tier 3.
 - `performers` is everyone credited on the song, with rap groups split into their members. Not
   all of them have to appear on it.
+- `writers` includes the writers of songs that are sampled, such as Billy Squier on *Shady XV*.
+- `isrcs` are recording codes. Each one points to the exact recording on streaming services.
+  `links` go straight to it there.
 - A line ends when the next one starts or the vocals pause. Lines without timing have no start
   or end.
+- `named` lists who performs a line, if a heading in some version of the lyrics says so. `heading`
+  is only what the chosen version has.
+- `repeated` marks a line that says the same as an earlier one in its song: 16.4% of lines.
+- `ad_lib` marks the words printed in brackets: 3.3% of words.
+
+## How words are described
+
+Transcribers write the same word in many ways, and spelling says little about rhyme. So
+[`words.py`](../src/stan/corpus/words.py) adds two things to every word:
+
+- **Its usual spelling**, which is what we count it under. "'Cause" and "cuz" are both "because",
+  "runnin'" is "running", and 1999 is "nineteen ninety nine".
+- **Its sounds**, in the alphabet of the CMU dictionary: one symbol for each sound, with a digit
+  on every vowel for its stress. "Stan" is "S T AE1 N".
+
+Slang and names that the dictionary lacks are in [`slang.toml`](../src/stan/corpus/slang.toml):
+359 words with their sounds, and 228 other spellings. Many more follow from a known word, as
+"ridaz" does from "ride". Initials are read letter by letter. What is left, one word in 200, gets
+a guess from smaller pieces, and `guessed` says so.
 
 ## How a version is chosen
 
@@ -78,7 +103,8 @@ code in [`lyrics.py`](../src/stan/corpus/lyrics.py) picks one:
 
 That text is the only source of the words. [`lines.py`](../src/stan/corpus/lines.py) numbers its
 lines and matches the times onto them, because some of the timing files are censored or out of
-order. Where a text has no blank lines between stanzas, they are borrowed from another version.
+order. Stanza breaks and headings that name the performers can come from any other version of the
+song, even a censored one.
 
 ## Checks
 
@@ -87,8 +113,12 @@ order. Where a text has no blank lines between stanzas, they are borrowed from a
 | Text against the old StanLyric corpus | 63 songs compared; a median 95% of words match in both directions |
 | Fastest 15 seconds of *Rap God* | 100 words, against 97 published by Guinness |
 | Fastest 30 seconds of *Godzilla* | 218 words from line timing, against 225 |
+| Sounds of words | 99.5% come from the dictionary, the slang list, or a known word with an ending |
+| Syllables against [an expert's transcription][mcflow] of seven songs | The same number in 99.4% of 3,631 words |
 | Release years against Wikipedia's singles page | 274 of 302 match; the other 28 are one year apart, mostly because it lists the single's year |
 | Wikipedia's track lists | Every title is in the table or accounted for |
+| Song list against the iTunes store | None of the official songs among 237 matching tracks was missing |
+| Chosen text against the other full wordings online | 51 songs have three or more. A more typical one would raise agreement by over one point in 8 of them, and by over three points in none |
 | Songs that share more than 15% of their five-word runs | Four pairs, all genuine reworkings (see below) |
 
 ## Known problems
@@ -98,21 +128,27 @@ order. Where a text has no blank lines between stanzas, they are borrowed from a
   *My Ballz*, *No More to Say*, *Pistol Poppin'* and *What the Beat*.
 - **32 songs have no usable timing**, including all 10 on *The Underground EP*. Four are
   album songs: *313*, *No One's Iller*, *One Shot 2 Shot* and *When the Music Stops*.
+- **Three skits have no words:** *Curtains Up* on *The Eminem Show*, *Final Thought* on *Encore*
+  and *Bizarre* on *D12 World*. The first one [has none to transcribe][curtains].
 - ***The Anthem* is a fragment** of 172 words.
 - **Two songs exist only in censored form:** *Bad Influence* (29 words with asterisks) and
-  *The Warning* (10). Count `f***` as swearing when measuring profanity.
+  *The Warning* (10). Their usual spelling has the words in full.
 - **Some words repeat across songs.** *'97 Bonnie & Clyde* reworks *Just the Two of Us*,
   *Bad Influence* reuses the *Hazardous Youth* verse, the *Shake That* remix shares its hook,
   and *Hustlers & Hardcore* shares lines with *Hellbound*.
-- **Hardly any verse labels.** 22 songs have headings such as "[Chorus]", and 17 of those name
-  a performer. Working out the rest is phase 2.
-- **37 songs have no stanza breaks** in any version.
-- **Credits are uneven.** Producers are known for 82% of songs and writers for 62%. Writers
-  are weakest on *Relapse* (17%), *The Marshall Mathers LP 2* (24%) and *Hell: The Sequel*
-  (18%).
+- **Hardly any verse labels.** For 27 songs, some version says who performs which lines. Working
+  out the rest is phase 2.
+- **34 songs have no stanza breaks** in any version.
+- **Credits are uneven.** Producers are known for 82% of songs and writers for 81%. The studio
+  albums are nearly complete, except for the producers of *Infinite*. *The Underground EP* has
+  neither, and half the guest verses lack writers. Singers (44%) and samples (12%) are patchy
+  everywhere.
+- **Few direct links.** 88% of songs have a recording code, but only 23% have a link.
 - **17 release dates lack a day**, and two songs that were never on an official album have no
   album name.
-- **Lyrics are transcribed by volunteers.** Expect small mishearings.
+- **Lyrics are transcribed by volunteers.** Expect small mishearings. 245 songs have only one full
+  wording online, so nothing can confirm it.
+- **Event dates are only as exact as their source,** so some are just a month or a year.
 
 ## Use
 
@@ -122,3 +158,7 @@ numbers only.
 
 To add a new album, put its MusicBrainz release in `scope.toml` and run
 `uv run python -m stan.corpus --refresh`.
+
+[cmu]: https://github.com/cmusphinx/cmudict
+[mcflow]: https://github.com/Computational-Cognitive-Musicology-Lab/MCFlow
+[curtains]: https://eminem.fandom.com/wiki/Curtains_Up_(Skit)

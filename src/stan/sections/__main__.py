@@ -2,8 +2,8 @@
 
 ask    write the questions that notebooks/run_models.ipynb puts to a model on Google Colab
 label  split the trial songs by hand, in the browser
-score  compare the models' answers with those labels, and with each other
-check  go through the songs with several performers, and correct what the models got wrong
+score  see how often the models are right, and how many songs are left to check
+check  correct the songs that are most likely wrong, until 98% of lines should be right
 build  save every song's sections to data/processed
 """
 
@@ -16,7 +16,7 @@ from stan.sections.build import build_sections
 from stan.sections.label import serve, songs_to_check, trial_songs
 from stan.sections.questions import TRIAL, ask
 from stan.sections.score import print_scores
-from stan.sections.sheets import load_sheets
+from stan.sections.sheets import keep_text, load_sheets
 
 
 def main():
@@ -30,6 +30,8 @@ def main():
 
     sheets = load_sheets()
     if step == "ask":
+        for sheet in sheets.values():
+            keep_text(sheet)
         trial = set(chain(*TRIAL.values()))
         path = save_job("sections", [ask(sheet, id in trial) for id, sheet in sheets.items()])
         print(f"{path.relative_to(ROOT)}: {len(sheets)} questions, {len(trial)} in the trial")

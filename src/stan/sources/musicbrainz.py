@@ -40,11 +40,11 @@ def official_releases(client, **artist):
     return releases
 
 
-def recording_credits(client, recording_id):
-    """Who made a recording: its vocalists, producers and writers, and what it samples."""
+def recording_details(client, recording_id):
+    """Who made a recording, what it samples, its ISRC codes, and official links to stream it."""
     recording = client.get(
         f"recording/{recording_id}",
-        inc="artist-credits+artist-rels+recording-rels+work-rels+work-level-rels",
+        inc="artist-credits+isrcs+artist-rels+recording-rels+url-rels+work-rels+work-level-rels",
         fmt="json",
     )
     relations = recording["relations"]
@@ -62,6 +62,12 @@ def recording_credits(client, recording_id):
         "samples": [
             plain(f"{credit_text(source['artist-credit'])} - {source['title']}")
             for source in sampled
+        ],
+        "isrcs": recording["isrcs"],
+        "links": [
+            relation["url"]["resource"]
+            for relation in relations
+            if relation["type"] in {"streaming", "free streaming"} and not relation["ended"]
         ],
     }
 

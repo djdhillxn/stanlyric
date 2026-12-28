@@ -1,8 +1,8 @@
-"""Lays a song out as numbered lines with stanzas and times.
+"""Lays a song out as numbered lines with stanzas, times, and performers where a heading names them.
 
 The chosen text is the only copy of the words. Timing files are often censored or break their
-lines in other places, so times are carried over word by word. A text without stanza breaks
-borrows them from another version in the same way.
+lines in other places, so times are carried over word by word. Stanza breaks and the names in
+headings can be borrowed from another version in the same way.
 """
 
 import re
@@ -25,21 +25,27 @@ HEADING = re.compile(
 )
 WORD = re.compile(r"[^\s-]+-*")  # a hyphen splits words, as it does in word files
 ALIKE = 0.75  # how much of two versions must match before one can lend the other its details
+SAME_TEXT = 0.95  # how much must match for a text to count as a corrected copy of an older one
 MISSING = (float("nan"), float("nan"))
 
 
 def lay_out(version, people):
     """Return a version's lines, its words, and whether it is timed by "word", by "line" or not.
 
-    `people` holds the lowercase names of everyone on the song, which can be headings too.
+    `people` has every name a heading can use for the performers, in lower case, and whose it is.
     """
     lines = split_lines(version["text"], people)
     words = _each_word(lines)
     if lines["stanza"].max() == 1:
-        lines["stanza"] = _borrow_stanzas(words, version["others"], people)
+        lines["stanza"] = _borrow_stanzas(words, version["texts"], people)
     words, precision = _add_times(words, version)
     times = words.groupby("line").agg(start=("start", "first"), end=("end", "last"))
-    return lines.join(times, on="line"), words[["line", "start", "text"]], precision
+    lines = lines.join(times, on="line")
+    lines["named"] = _find_performers(words, version["texts"], people)
+    words["stanza"] = words["line"].map(lines.set_index("line")["stanza"])
+    if precision != "word":
+        words["start"] = float("nan")  # spread evenly over the line, so not a real time
+    return lines, words[["line", "stanza", "start", "text"]], precision
 
 
 def split_lines(text, people):
@@ -60,7 +66,7 @@ def split_lines(text, people):
 
 def _is_heading(line, people):
     names = re.split(r" ?[,&+] ", line.strip("()").lower())
-    return bool(HEADING.fullmatch(line)) or (line[0] == "(" and people.issuperset(names))
+    return bool(HEADING.fullmatch(line)) or (line[0] == "(" and people.keys() >= set(names))
 
 
 def _each_word(lines):
@@ -121,6 +127,48 @@ def _borrow_stanzas(words, texts, people):
     closest = max(found, key=lambda stanza: stanza.notna().sum())
     by_line = closest.groupby(words["line"]).first().ffill().bfill()
     return by_line.rank(method="dense").astype(int).to_numpy()
+
+
+def _find_performers(words, texts, people):
+    """Who performs each line, from the text whose headings name someone for the most lines."""
+    best = pd.Series(dtype=object)
+    for text in texts if len(set(people.values())) > 1 else []:
+        lines = split_lines(text, people)
+        headings = lines.drop_duplicates("stanza").set_index("stanza")["heading"]
+        # With more than one heading in a stanza, people take turns speaking.
+        headings = headings[lines.groupby("stanza")["heading"].count() == 1].dropna()
+        performers = headings.map(lambda heading: _performers(heading, people)).dropna()
+        match = None if performers.empty else carry_over(words, _each_word(lines))
+        if match is not None:
+            named = match["stanza"].groupby(words["line"]).first().map(performers)
+            best = max(best, named, key=lambda column: column.count())
+    return best.reindex(words["line"].unique()).to_numpy()
+
+
+def _performers(heading, people):
+    """The performers in a heading such as "[Verse 1: Proof & Bizarre]", if all are known."""
+    # Whoever is in a second pair of brackets only joins in: "[Proof + (Kon Artis)]".
+    names = re.sub(r"\(.*?(\)|$)", "", heading.strip("()[]{}: ")).lower().rpartition(":")[2]
+    names = {name.strip() for name in re.split(r"[,&+]| and ", names)} - {""}
+    if names and people.keys() >= names:
+        return list(dict.fromkeys(who for name, who in people.items() if name in names))
+
+
+def trace_lines(lines, older):
+    """The line of an older text that each line comes from, or None if too many words changed.
+
+    A line that is new goes with the one above it.
+    """
+    now, before = (
+        _each_word(pd.DataFrame({"line": range(1, len(text) + 1), "stanza": 1, "text": text}))
+        for text in (lines, older)
+    )
+    counterparts, same = _match(_by_line(now), _by_line(before))
+    if same < SAME_TEXT * max(len(now), len(before)):
+        return None
+    was = before["line"].reindex([first for first, _ in counterparts]).set_axis(now["line"])
+    was = was.groupby(level=0).first().reindex(range(1, len(lines) + 1))
+    return was.ffill().fillna(0).tolist()
 
 
 def _add_times(words, version):

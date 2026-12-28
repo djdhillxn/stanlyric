@@ -39,7 +39,7 @@ singer.
 - Work it out from what you remember of the song, names and details in the lyrics, each rapper's \
 style, and the writers. Rappers mostly write their own verses, but the writers listed can be \
 incomplete.
-- In a few songs, lines without a number are headings, such as [Verse 1: Proof]. Trust those.
+- In a few songs, lines without a number are headings, such as [Chorus]. Trust those.
 - Set "sure" to false when the performers are mostly a guess.
 
 Answer with JSON only, in this form:
@@ -50,11 +50,15 @@ Answer with JSON only, in this form:
 
 def ask(sheet, trial=False):
     """The question about one song."""
-    return question(sheet["song_id"], INSTRUCTIONS, describe(sheet), answer_form(sheet), trial)
+    content, form = describe(sheet), answer_form(sheet)
+    return question(sheet["song_id"], sheet["text_id"], INSTRUCTIONS, content, form, trial)
 
 
 def describe(sheet):
-    """The song's credits and its numbered lines, with stanza breaks and headings."""
+    """The song's credits and its numbered lines, with stanza breaks and headings.
+
+    Headings that name performers are left out, because the answers are checked against them.
+    """
     text = [f"Song: {sheet['title']}, by {sheet['artist']} ({sheet['year']})"]
     if sheet["album"]:
         text.append(f"From: {sheet['album']}")
@@ -70,7 +74,7 @@ def describe(sheet):
         if line["stanza"] != stanza:
             text.append("")
             stanza = line["stanza"]
-        if line["heading"]:
+        if line["heading"] and not line["named"]:
             text.append(line["heading"])
         text.append(f"{line['line']}. {line['text']}")
     return "\n".join(text)
@@ -79,7 +83,7 @@ def describe(sheet):
 def answer_form(sheet):
     """The JSON schema of an answer."""
     section = {
-        "first_line": {"type": "integer", "minimum": 1, "maximum": len(sheet["lines"])},
+        "first_line": {"type": "integer", "minimum": 1},
         "type": {"type": "string", "enum": TYPES},
         "performers": {
             "type": "array",

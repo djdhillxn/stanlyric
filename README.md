@@ -27,17 +27,18 @@ git config core.hooksPath .githooks
 uv run python -m stan.corpus
 ```
 
-This saves 442 songs with their dates, credits, lyrics and timing to `data/processed`. The
-first run takes about half an hour because MusicBrainz allows one request per second. Later
-runs reuse the saved responses and take about half a minute. Add `--refresh` after a new
-release to fetch everything again.
+This saves tables of 442 songs and 52 skits to `data/processed`: dates, credits, lyrics and
+timing, how every word sounds, and the events of his life. The first run takes about half an hour
+because MusicBrainz allows one request per second. Later runs reuse the saved responses and take
+about half a minute. Add `--refresh` after a new release to fetch everything again.
 
 Lyrics are copyrighted, so they are not in this repository. `data/` is ignored by Git.
 
 ## Work out who raps what
 
 Open models on Google Colab split each song into verses, hooks and other sections, and say who
-performs them. Songs labeled by hand show how far to trust the models. No API key is needed.
+performs them. Songs labeled by hand show how far to trust the models, and so how many more need
+checking. No API key is needed.
 
 1. Write the questions for the models:
 
@@ -61,8 +62,8 @@ performs them. Songs labeled by hand show how far to trust the models. No API ke
    uv run python -m stan.sections score
    ```
 
-5. Go through the songs with several performers, starting with the ones the models are least
-   sure of. This opens the same page:
+5. Check the songs most likely to be wrong. This opens the same page, and it is done when 98% of
+   lines should name the right performers:
 
    ```bash
    uv run python -m stan.sections check

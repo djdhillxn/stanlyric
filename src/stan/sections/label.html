@@ -224,9 +224,17 @@
       <div id="sections"></div>
     </main>
     <script type="module">
-      const { types, songs } = await (await fetch("songs")).json();
       const $ = (id) => document.getElementById(id);
-      let song = songs.find((s) => !s.saved) ?? songs[0];
+      const unfinished = (s) => !s.saved || s.changed;
+      let types, songs, song;
+
+      async function load() {
+        ({ types, songs } = await (await fetch("songs")).json());
+        if (songs.length) open(songs.find(unfinished) ?? songs[0]);
+        if (!songs.some(unfinished)) {
+          $("message").textContent = "All songs are done. You can close this page.";
+        }
+      }
 
       function el(tag, props, ...children) {
         const node = Object.assign(document.createElement(tag), props);
@@ -369,9 +377,10 @@
         done.saved = true;
         done.changed = false;
         const at = songs.indexOf(done);
-        const next = [...songs.slice(at), ...songs.slice(0, at)].find((s) => !s.saved);
-        open(next ?? done);
-        if (!next) $("message").textContent = "All songs are done. You can close this page.";
+        const next = [...songs.slice(at), ...songs.slice(0, at)].find(unfinished);
+        // After the last one, the corrections can show that more songs need checking.
+        if (next) open(next);
+        else await load();
       }
 
       $("save").onclick = (event) => {
@@ -381,7 +390,7 @@
       addEventListener("beforeunload", (event) => {
         if (songs.some((s) => s.changed)) event.preventDefault();
       });
-      draw();
+      await load();
     </script>
   </body>
 </html>

@@ -3,18 +3,25 @@
 import pandas as pd
 
 from stan.paths import PROCESSED
-from stan.sections.splits import by_line, load_labels, load_model_splits, opinions
+from stan.sections.splits import by_line, load_labels, load_model_splits, opinions, with_named
 
 
 def build_sections(sheets):
-    """One row per section of each song. Hand labels win, then the most trusted model."""
+    """One row per section of each song.
+
+    Hand labels win, then the most trusted model. Headings that name performers correct the model.
+    """
     labels, splits = load_labels(sheets), load_model_splits(sheets)
     rows = []
     for id, sheet in sheets.items():
-        found = [("hand", labels[id])] if id in labels else opinions(splits, id)
-        for source, split in found[:1]:
-            for line, section in enumerate(by_line(split, sheet), 1):
-                rows.append({"song_id": id, "line": line, "source": source, **section})
+        if id in labels:
+            source, split = "hand", labels[id]
+        elif answers := opinions(splits, id):
+            source, split = answers[0][0], with_named(answers[0][1], sheet)
+        else:
+            continue
+        for line, section in enumerate(by_line(split, sheet), 1):
+            rows.append({"song_id": id, "line": line, "source": source, **section})
     if not rows:
         raise SystemExit("There are no answers or labels to build from yet.")
 

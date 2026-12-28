@@ -388,16 +388,36 @@ title = "God Speak (interlude)"
 tier = 3
 why = "A Jay-Z album track, credited to Eminem first"
 
-# How to search LRCLIB for songs that it files under another name.
+# Where to find songs on LRCLIB when a search for their title and artist isn't enough.
 
-[lrclib."3hree6ix5ive"]
-artist = "OldWorlDisorder"
+[lrclib]
+"old-world-disorder/3hree6ix5ive" = { artist = "OldWorlDisorder" }
+"trick-trick/welcome-2-detroit" = { title = "Welcome to Detroit" }
+"dj-kay-slay/freestyle" = { artist = "DJ Kay Slay" } # under Eminem, it is a different freestyle
 
-[lrclib."Welcome 2 Detroit"]
-title = "Welcome to Detroit"
-
-[lrclib."Freestyle"]
-artist = "DJ Kay Slay" # under Eminem, it is a different freestyle
+# Many skits share a title, and LRCLIB often files the words of one under another. These entries
+# were chosen by hand: the timestamps of the right words end when the skit does.
+"slim-shady-ep/intro-slim-shady" = { ids = [18710679] }
+"the-slim-shady-lp/paul" = { ids = [8994036] }
+"the-slim-shady-lp/ken-kaniff" = { ids = [29226664] }
+"the-marshall-mathers-lp/paul-skit" = { ids = [10407623] }
+"the-marshall-mathers-lp/steve-berman-skit" = { ids = [9723830] }
+"the-marshall-mathers-lp/ken-kaniff-skit" = { ids = [26645] }
+"devils-night/bizarre-skit" = { ids = [28434713] }
+"devils-night/thats-how-skit" = { ids = [2160016] }
+"devils-night/steve-berman-skit" = { ids = [1619281] }
+"the-eminem-show/curtains-up-skit" = { ids = [] } # no words, only footsteps and a tapped mic
+"the-eminem-show/paul-rosenberg-skit" = { ids = [28906] }
+"the-eminem-show/steve-berman-skit" = { ids = [404267] }
+"d12-world/bizarre-skit" = { ids = [] } # only the words of the Devil's Night skit are listed
+"encore/curtains-up" = { ids = [22829] }
+"encore/paul-skit" = { ids = [28896] }
+"encore/em-calls-paul-skit" = { ids = [18015636] }
+"relapse/paul-skit" = { ids = [3675475] }
+"relapse/steve-berman-skit" = { ids = [11261420] }
+"kamikaze/paul-skit" = { ids = [28903] }
+"kamikaze/em-calls-paul-skit" = { ids = [9695944] }
+"the-death-of-slim-shady/steve-berman-skit" = { ids = [18249831] }
 
 # Rap groups whose members take separate verses, with the line-up on the songs above.
 
@@ -461,5 +481,59 @@ members = ["Sway", "King Tech"]
 "Porter" = "Mr. Porter"
 "Resto" = "Luis Resto"
 "Rufus Johnson" = "Bizarre"
+"S1" = "Symbolyc One"
 "Swift" = "Swifty McVay"
 "Swifty" = "Swifty McVay"
+
+# Legal names, which Wikipedia uses for songwriters.
+
+[legal_names]
+"Adam Feeney" = "Frank Dukes"
+"Alexander Grant" = "Alex da Kid"
+"Andre Young" = "Dr. Dre"
+"Anthony Dixson" = "WESTSIDE BOOGIE"
+"Antione Rogers" = "Bobby Creekwater"
+"Bernard Russell" = "Thyme"
+"Carl \"Cardiak\" McCormick" = "Cardiak"
+"Christopher Lloyd" = "Lloyd Banks"
+"Curtis Jackson" = "50 Cent"
+"Daniel Sewell" = "Danny Brown"
+"David Doman" = "D.A. Got That Dope"
+"DeShaun Holton" = "Proof"
+"Deja Trimble" = "DeJ Loaf"
+"Destin Route" = "JID"
+"Dominic Wickliffe" = "KXNG Crooked"
+"Dominick Wickliffe" = "KXNG Crooked"
+"Dwayne Chin-Quee" = "Supa Dups"
+"Frano Huett" = "franO"
+"Holly Hafermann" = "Skylar Grey"
+"Joseph Budden" = "Joe Budden"
+"Justin Smith" = "Just Blaze"
+"Kejuan Muchita" = "Havoc"
+"Kendrick Duckworth" = "Kendrick Lamar"
+"Kenyatta Blake" = "Buckshot"
+"Khalil Abdul Rahman" = "DJ Khalil"
+"Khalil Rahman" = "DJ Khalil"
+"Kyle Clow" = "GRIP"
+"Larry Griffin Jr." = "Symbolyc One"
+"Marshall Mathers" = "Eminem"
+"Marshall Mathers III" = "Eminem"
+"Marvin Bernard" = "Tony Yayo"
+"Matthew Samuels" = "Boi-1da"
+"Michael Atha" = "Yelawolf"
+"Nathaniel Hale" = "Nate Dogg"
+"Ondre Moore" = "Swifty McVay"
+"Patrick Baril" = "Statik Selektah"
+"Pranam Injeti" = "Chin Injeti"
+"Ramone Johnson" = "Ca$his"
+"Ryan Montgomery" = "Royce da 5'9\""
+"Sean Anderson" = "Big Sean"
+"Shondrae Crawford" = "Bangladesh"
+"Sia Furler" = "Sia"
+"Stanley Benton" = "Stat Quo"
+"Tauheed Epps" = "2 Chainz"
+"Thomas Forbes" = "Teeba"
+"Trevor Lawrence Jr." = "Trevor Lawrence, Jr."
+"Trevor Lawrence" = "Trevor Lawrence, Jr."
+"Von Carlisle" = "Kuniva"
+"William Squier" = "Billy Squier"

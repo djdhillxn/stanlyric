@@ -1,10 +1,15 @@
 """Checks on the rules that decide which songs are in the corpus and how they are dated."""
 
+import re
+import tomllib
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
 
 from stan.corpus import songs
-from stan.sources.musicbrainz import EMINEM
+from stan.corpus.__main__ import EVENTS
+from stan.sources.musicbrainz import EMINEM, recording_details
 
 
 @pytest.mark.parametrize(
@@ -104,3 +109,52 @@ def test_other_songs_need_both_sources(one_album):
     kept, left_out = songs.other_songs(tracks, one_album)
     assert kept["title"].tolist() == ["Single"]
     assert left_out["title"].tolist() == ["Fan Mash-up"]
+
+
+def test_writers_on_wikipedia_get_the_names_we_use():
+    cells = [
+        "Marshall Mathers (lyrics); Luis Resto (music); ",
+        "Mathers; Trevor Lawrence, Jr.; Curtis Jackson; Tony Jackson; ",
+        "Lawrence; Jackson; Resto; Marshall Mathers; Mathers; ",
+        "Lawrence; ",
+    ]
+    pages = ["One", "One", "One", "Two"]
+    listed = pd.DataFrame({"key": list("abcd"), "page": pages, "Writer(s)": cells})
+    writers = songs._listed_people(listed, "Writer(s)").map(songs._usual_names)
+    assert writers.to_dict() == {
+        "a": ["Eminem", "Luis Resto"],
+        "b": ["Eminem", "Trevor Lawrence, Jr.", "50 Cent", "Tony Jackson"],
+        "c": ["Trevor Lawrence, Jr.", "50 Cent", "Luis Resto", "Eminem"],
+        "d": ["Lawrence"],  # nothing on this page says who that is
+    }
+
+
+def test_a_recording_has_codes_and_the_links_that_still_work():
+    def link(type, url, ended=False):
+        return {"target-type": "url", "type": type, "url": {"resource": url}, "ended": ended}
+
+    relations = [
+        link("free streaming", "https://open.spotify.com/track/1"),
+        link("streaming", "https://tidal.com/track/2"),
+        link("streaming", "https://music.apple.com/song/3", ended=True),
+        link("purchase for download", "https://example.com/4"),
+    ]
+    recording = {"isrcs": ["USIR10001280"], "relations": relations}
+    details = recording_details(SimpleNamespace(get=lambda *args, **kwargs: recording), "id")
+    assert details["isrcs"] == ["USIR10001280"]
+    assert details["links"] == ["https://open.spotify.com/track/1", "https://tidal.com/track/2"]
+    assert details["writers"] == []
+
+
+def test_every_event_has_a_date_a_kind_and_a_source():
+    events = tomllib.loads(EVENTS.read_text())["events"]
+    dates = [event["date"] for event in events]
+    assert dates == sorted(dates)
+    assert len({event["what"] for event in events}) == len(events)
+    kinds = {"family", "loss", "health", "court", "feud", "politics", "career", "film"}
+    for event in events:
+        assert event.keys() == {"date", "kind", "what", "source"}
+        assert re.fullmatch(r"\d{4}(-\d\d(-\d\d)?)?", event["date"])
+        assert pd.notna(pd.to_datetime(event["date"]))
+        assert event["kind"] in kinds
+        assert event["source"].startswith("https://")

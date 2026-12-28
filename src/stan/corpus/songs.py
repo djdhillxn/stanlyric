@@ -70,9 +70,10 @@ def build_songs(refresh=False):
     others, left_out = other_songs(tracks, listed)
     songs = _correct(pd.concat([albums, others], ignore_index=True))
     songs = _name_guests(songs, listed)
-    people = [musicbrainz.recording_credits(client, id) for id in songs["recording_id"]]
-    songs = songs.join(pd.DataFrame(people))
-    songs["producers"] = _fill(songs["producers"], songs["key"].map(_listed_producers(listed)))
+    details = [musicbrainz.recording_details(client, id) for id in songs["recording_id"]]
+    songs = songs.join(pd.DataFrame(details))
+    for role, column in (("producers", "Producer(s)"), ("writers", "Writer(s)")):
+        songs[role] = _fill(songs[role], songs["key"].map(_listed_people(listed, column)))
     for role in ("guests", "vocalists", "producers", "writers"):
         songs[role] = songs[role].map(_usual_names)
     songs["performers"] = [_everyone(song) for song in songs.itertuples()]
@@ -285,15 +286,29 @@ def _name_guests(songs, listed):
     return songs
 
 
-def _listed_producers(listed):
-    """Producers of each song on the Wikipedia album pages."""
-    cells = listed.dropna(subset="Producer(s)").groupby("key")["Producer(s)"].first()
-    return cells.str.split(";").map(lambda cell: [name.strip() for name in cell if name.strip()])
+def _listed_people(listed, column):
+    """The people in a column of the Wikipedia album pages, by song."""
+    rows = listed.dropna(subset=column)
+    cells = rows[column].str.replace(r"\(.*?\)", "", regex=True).str.split(";")
+    cells = cells.map(lambda names: [name.strip() for name in names if name.strip()])
+    full_names = {}
+    for page, names in zip(rows["page"], cells, strict=True):
+        for name in names:
+            if " " in name:
+                surname = re.sub(r",? Jr\.?$", "", name).split()[-1]
+                full_names.setdefault((page, surname), name)
+    # After someone's first mention, a page often gives only the surname.
+    people = [
+        [full_names.get((page, name), name) for name in names]
+        for page, names in zip(rows["page"], cells, strict=True)
+    ]
+    return pd.Series(people, index=rows["key"]).groupby(level=0).first()
 
 
 def _usual_names(people):
-    """Swap each alias for the name used everywhere else."""
-    return list(dict.fromkeys(SCOPE["aliases"].get(name, name) for name in people))
+    """Swap each alias and legal name for the name used everywhere else."""
+    usual = SCOPE["legal_names"] | SCOPE["aliases"]
+    return list(dict.fromkeys(usual.get(name, name) for name in people))
 
 
 def _everyone(song):

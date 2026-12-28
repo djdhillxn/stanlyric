@@ -1,6 +1,7 @@
 """Checks on how the best LRCLIB version of a song is chosen."""
 
 from itertools import count
+from types import SimpleNamespace
 
 import pytest
 
@@ -75,7 +76,16 @@ def test_no_words_means_no_version(text):
     assert lyrics.pick_version([empty], 200) is None
 
 
-def test_the_other_versions_come_along_to_lend_their_stanzas():
-    one_block, stanzas = version(VERSE), version(VERSE.replace("seven", "\n\nseven"))
+def test_all_versions_come_along_to_lend_their_stanzas_even_censored_ones():
+    one_block, stanzas = (
+        version(VERSE + " shit"),
+        version(VERSE.replace("seven", "\n\nseven") + " ****"),
+    )
     best = lyrics.pick_version([one_block, one_block, stanzas], 200)
-    assert best["others"] == [VERSE, stanzas["plainLyrics"]]
+    assert best["texts"] == [VERSE + " shit", stanzas["plainLyrics"]]
+
+
+def test_an_entry_chosen_by_hand_is_used_instead_of_a_search(monkeypatch):
+    monkeypatch.setitem(lyrics.SCOPE["lrclib"], "album/skit", {"ids": [7]})
+    monkeypatch.setattr(lyrics.lrclib, "entry", lambda client, id: {"id": id})
+    assert lyrics.find_versions(None, SimpleNamespace(song_id="album/skit")) == [{"id": 7}]

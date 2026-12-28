@@ -4,13 +4,15 @@ import pytest
 
 from stan.corpus import lines
 
-PEOPLE = {"eminem", "proof", "bizarre", "royce da 5'9\""}
+NAMES = ["Eminem", "Proof", "Bizarre", "Royce da 5'9\"", "Mr. Porter"]
+PEOPLE = {name.lower(): name for name in NAMES} | {"denaun": "Mr. Porter"}
 SONG = "one two three\nfour five six\nseven eight nine\nten eleven twelve"
+LONG = [f"{n}a {n}b {n}c {n}d" for n in range(1, 21)]
 
 
 def version(text=SONG, **changes):
     untimed = {"timed": False, "word_timed": False, "synced": None, "word_file": None}
-    return {"text": text, "others": []} | untimed | changes
+    return {"text": text, "texts": [text]} | untimed | changes
 
 
 def word_file(*timed_lines):
@@ -67,15 +69,46 @@ def test_a_speaker_becomes_a_heading_without_starting_a_stanza():
 def test_a_text_without_stanzas_borrows_them_from_the_closest_version():
     close = "one two\nthree\n\nfour five 6\n\nseven eight nine ten eleven twelve"
     other_song = "alpha beta\n\ngamma\n\ndelta"
-    table, _, _ = lines.lay_out(version(others=[other_song, close]), PEOPLE)
+    table, _, _ = lines.lay_out(version(texts=[SONG, other_song, close]), PEOPLE)
     assert table["stanza"].tolist() == [1, 2, 3, 3]
+
+
+@pytest.mark.parametrize(
+    ("heading", "named"),
+    [
+        ("[Verse 1: Proof]", ["Proof"]),
+        ("(Denaun, Eminem & Proof)", ["Eminem", "Proof", "Mr. Porter"]),
+    ]
+    + [("Chorus: Eminem + (Proof)", ["Eminem"]), ("[Chorus]", None), ("[Eminem & Dido]", None)],
+)
+def test_a_heading_in_any_version_can_name_who_performs_its_stanza(heading, named):
+    other = f"{heading}\none two three\nfour five 6\n\nseven eight nine\nten eleven twelve"
+    table, _, _ = lines.lay_out(version(texts=[SONG, other]), PEOPLE)
+    assert table["named"].dropna().to_dict() == ({0: named, 1: named} if named else {})
+
+
+def test_people_who_take_turns_in_a_stanza_do_not_perform_all_of_it():
+    talk = "Proof: one two three\nEminem: four five six\n\nBizarre: seven eight nine\nten eleven"
+    table, _, _ = lines.lay_out(version(talk), PEOPLE)
+    assert table["named"].dropna().to_dict() == {2: ["Bizarre"], 3: ["Bizarre"]}
+
+
+def test_lines_are_traced_through_a_small_fix():
+    fixed = [*LONG[:3], "4a fixed 4c 4d", *LONG[4:9], "10a 10b", "10c 10d", *LONG[10:], "new"]
+    assert lines.trace_lines(fixed, LONG) == [*range(1, 11), *range(10, 21), 20]
+
+
+def test_lines_are_not_traced_through_a_rewrite_or_a_cut():
+    assert lines.trace_lines([*LONG[:15], *["another verse of words"] * 5], LONG) is None
+    assert lines.trace_lines(LONG[:15], LONG) is None
 
 
 def test_a_line_ends_where_the_next_begins_or_the_vocals_pause():
     synced = "[00:01.00] one two three\n[00:03.50] four five six\n[00:05.00]\n"
     synced += "[00:30.00] seven eight nine\n[00:32.00] ten eleven twelve"
-    table, _, precision = lines.lay_out(version(timed=True, synced=synced), PEOPLE)
+    table, words, precision = lines.lay_out(version(timed=True, synced=synced), PEOPLE)
     assert precision == "line"
+    assert words["start"].isna().all()
     assert table["start"].tolist() == [1, 3.5, 30, 32]
     assert table["end"].tolist()[:3] == [3.5, 5, 32]
     assert table["end"].isna().tolist() == [False, False, False, True]
