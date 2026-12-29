@@ -81,6 +81,16 @@ checking. No API key is needed.
 The labels are saved in `labels/sections.csv`. They hold line numbers and names but no lyrics,
 so they belong in Git.
 
+## Search index and lyric fingerprints
+
+Build the lyric-free BM25 + phrase-bigram browser index and signature-word insights for the
+portfolio site, or run the retrieval benchmark:
+
+```bash
+python -m stan.ir evaluate
+python -m stan.ir export
+```
+
 ## Work on it
 
 ```bash
