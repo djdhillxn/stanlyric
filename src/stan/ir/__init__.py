@@ -1,1 +1,1 @@
-"""Lyric fragment retrieval and signature phrase analysis for Eminem's catalog."""
+"""A search for Eminem's songs by a few remembered words, and the words that give each song away."""

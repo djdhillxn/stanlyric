@@ -70,6 +70,12 @@ def test_timing_from_another_edition_is_used_when_the_words_match():
     assert lyrics.pick_version([album, video], 200)["lrclib_id"] == video["id"]
 
 
+def test_timestamps_printed_in_the_plain_text_are_not_words():
+    stamped = version(VERSE, plainLyrics="[00:10.00] one two three\n[01:02.5]four five six")
+    best = lyrics.pick_version([stamped], 200)
+    assert (best["text"], best["words"]) == ("one two three\nfour five six", 6)
+
+
 @pytest.mark.parametrize("text", [None, "", "\u266a"])
 def test_no_words_means_no_version(text):
     empty = version("", stamps=(), plainLyrics=text)

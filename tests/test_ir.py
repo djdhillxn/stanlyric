@@ -1,310 +1,227 @@
-"""Checks on lyric query normalization, phrase-aware BM25, line locators, and lyric-free export."""
+"""Checks on the lyrics search: spelling, what its public files give away, ranking and cards."""
+
+import json
+import random
+from itertools import pairwise
 
 import pandas as pd
 import pytest
 
-from stan.ir.bm25 import StanBM25Index, clean_streaming_links
-from stan.ir.export import assert_no_lyric_leakage, build_web_index_payload
-from stan.ir.insights import build_ir_insights
-from stan.ir.normalize import build_aliases, normalize_query
+from stan.ir.__main__ import save_files
+from stan.ir.index import build_index, check_index, find_blocks, split_words
+from stan.ir.insights import build_insights
+from stan.ir.search import Search
+from stan.ir.spelling import learn_spellings, tokens
+
+USUAL = {"'Cause": "because", "Runnin'": "running", "a**": "ass", "99": "ninety nine"}
 
 
-def _mini_corpus():
+def make_corpus(texts, facts=None):
+    """Tables like the ones in data/processed, from the lines of each song. They are all made up."""
     songs = pd.DataFrame(
-        [
-            {
-                "song_id": "ost/lose",
-                "title": "Lose Yourself",
-                "artist": "Eminem",
-                "guests": [],
-                "album": "8 Mile",
-                "disc": 1,
-                "track": 1,
-                "release_date": "2002-10-28",
-                "year": 2002,
-                "tier": 2,
-                "is_skit": False,
-                "seconds": 326,
-                "recording_id": "rec-lose",
-                "producers": ["Eminem", "Jeff Bass"],
-                "links": [
-                    "https://open.spotify.com/track/aaa",
-                    "https://open.spotify.com/track/bbb",
-                    "https://music.apple.com/us/song/111",
-                ],
-            },
-            {
-                "song_id": "bme/loud",
-                "title": "Loud Echo",
-                "artist": "Bad Meets Evil",
-                "guests": [],
-                "album": "Hell: The Sequel",
-                "disc": 1,
-                "track": 7,
-                "release_date": "2011-06-14",
-                "year": 2011,
-                "tier": 2,
-                "is_skit": False,
-                "seconds": 280,
-                "recording_id": "rec-loud",
-                "producers": ["Mr. Porter"],
-                "links": [],
-            },
-            {
-                "song_id": "mmlp/letter",
-                "title": "Dear Fan",
-                "artist": "Eminem",
-                "guests": ["Dido"],
-                "album": "The Marshall Mathers LP",
-                "disc": 1,
-                "track": 3,
-                "release_date": "2000-05-23",
-                "year": 2000,
-                "tier": 1,
-                "is_skit": False,
-                "seconds": 400,
-                "recording_id": "rec-fan",
-                "producers": ["The 45 King"],
-                "links": [],
-            },
-            {
-                "song_id": "guest/dre",
-                "title": "West Coast",
-                "artist": "Dr. Dre",
-                "guests": ["Eminem"],
-                "album": "2001",
-                "disc": 1,
-                "track": 10,
-                "release_date": "1999-11-16",
-                "year": 1999,
-                "tier": 3,
-                "is_skit": False,
-                "seconds": 222,
-                "recording_id": "rec-dre",
-                "producers": ["Dr. Dre"],
-                "links": [],
-            },
-            {
-                "song_id": "mmlp/psa",
-                "title": "Opening PSA",
-                "artist": "Eminem",
-                "guests": [],
-                "album": "The Marshall Mathers LP",
-                "disc": 1,
-                "track": 1,
-                "release_date": "2000-05-23",
-                "year": 2000,
-                "tier": 1,
-                "is_skit": True,
-                "seconds": 25,
-                "recording_id": "rec-psa",
-                "producers": [],
-                "links": [],
-            },
-        ]
+        {
+            "song_id": id,
+            "title": f"Song {id}",
+            "artist": "Eminem",
+            "guests": [],
+            "album": "Album",
+            "track": 1,
+            "year": 2000,
+            "tier": 1,
+            "is_skit": False,
+            "seconds": 200,
+            "producers": [],
+            "links": [],
+            "recording_id": "123",
+        }
+        | (facts or {}).get(id, {})
+        for id in texts
     )
+    lines = pd.DataFrame(
+        {
+            "song_id": id,
+            "line": n,
+            "stanza": 1,
+            "start": 10.0 * n,
+            "repeated": text in texts[id][: n - 1],
+            "text": text,
+        }
+        for id in texts
+        for n, text in enumerate(texts[id], 1)
+    )
+    words = pd.DataFrame(
+        {
+            "song_id": line.song_id,
+            "line": line.line,
+            "word": n,
+            "text": word,
+            "spelling": USUAL.get(word, word.lower()),
+            "guessed": False,
+            "ad_lib": False,
+        }
+        for line in lines.itertuples()
+        for n, word in enumerate(line.text.split(), 1)
+    )
+    return songs.astype({"track": "Int64", "seconds": "Int64"}), lines, words
 
-    raw_song_lines = {
-        "ost/lose": [
-            (1, 1, 12.0, False, [("palms", "palms"), ("sweaty", "sweaty"), ("heavy", "heavy")]),
-            (
-                2,
-                2,
-                45.2,
-                False,
-                [("sweater", "sweater"), ("mom's", "mom's"), ("spaghetti", "spaghetti")],
-            ),
-            (3, 2, 49.0, False, [("nervous", "nervous"), ("calm", "calm"), ("ready", "ready")]),
-        ],
-        "bme/loud": [
-            (1, 1, 10.0, False, [("mom's", "mom's"), ("house", "house"), ("quiet", "quiet")]),
-            (2, 2, 55.0, False, [("cold", "cold"), ("plate", "plate"), ("spaghetti", "spaghetti")]),
-            (3, 2, 60.0, False, [("nervous", "nervous"), ("shout", "shout"), ("studio", "studio")]),
-        ],
-        "mmlp/letter": [
-            (
-                1,
-                1,
-                29.0,
-                False,
-                [
-                    ("dear", "dear"),
-                    ("slim", "slim"),
-                    ("still", "still"),
-                    ("ain't", "ain't"),
-                    ("callin'", "calling"),
-                ],
-            ),
-            (2, 1, 33.5, False, [("salsa", "salsa"), ("dancer", "dancer"), ("window", "window")]),
-            (
-                3,
-                2,
-                40.0,
-                False,
-                [("salsa", "salsa"), ("poster", "poster"), ("basement", "basement")],
-            ),
-            (4, 2, 44.0, False, [("salsa", "salsa"), ("pencil", "pencil"), ("journal", "journal")]),
-        ],
-        "guest/dre": [
-            (
-                1,
-                1,
-                15.0,
-                False,
-                [("nowadays", "nowadays"), ("talkin'", "talking"), ("doctor", "doctor")],
-            ),
-        ],
-        "mmlp/psa": [
-            (
-                1,
-                1,
-                1.5,
-                False,
-                [("public", "public"), ("service", "service"), ("announcement", "announcement")],
-            ),
-        ],
-    }
 
-    lyrics_rows, line_rows, word_rows = [], [], []
-    for sid, lns in raw_song_lines.items():
-        total_w = sum(len(ws) for _, _, _, _, ws in lns)
-        lyrics_rows.append(
-            {
-                "song_id": sid,
-                "words": total_w,
-                "timed": True,
-                "word_timed": False,
-                "lrclib_id": 1,
-                "versions": 1,
-                "agreeing": 1,
-            }
-        )
-        for ln_no, stanza, start, rep, ws in lns:
-            line_rows.append(
-                {
-                    "song_id": sid,
-                    "line": ln_no,
-                    "stanza": stanza,
-                    "heading": None,
-                    "named": [],
-                    "start": start,
-                    "end": start + 3.0,
-                    "repeated": rep,
-                    "text": " ".join(w[0] for w in ws) + " synthetic unique line marker alpha beta",
-                }
-            )
-            for w_idx, (surf, spell) in enumerate(ws, start=1):
-                word_rows.append(
-                    {
-                        "song_id": sid,
-                        "line": ln_no,
-                        "word": w_idx,
-                        "start": None,
-                        "text": surf,
-                        "spelling": spell,
-                        "sounds": "S",
-                        "syllables": 1,
-                        "guessed": False,
-                        "ad_lib": False,
-                    }
-                )
-
-    return songs, pd.DataFrame(lyrics_rows), pd.DataFrame(line_rows), pd.DataFrame(word_rows)
+def titles(index, query, scope="songs"):
+    search = Search(index)
+    return [search.songs[song]["title"] for song, _ in search.rank(query, scope)]
 
 
 @pytest.mark.parametrize(
-    ("query", "expected"),
+    ("typed", "words"),
     [
-        ("mom's spaghetti", ["moms", "spaghetti"]),
-        ("moms spaghetti", ["moms", "spaghetti"]),
-        ("'Cause I'm runnin'!", ["because", "im", "running"]),
-        ("cuz im running", ["because", "im", "running"]),
-        ("kill 'em all", ["kill", "them", "all"]),
-        ("hey Em, yo' turn, yo", ["hey", "em", "your", "turn", "yo"]),
-        ("'97 Bonnie & Clyde", ["ninety", "seven", "bonnie", "and", "clyde"]),
-        ("97 bonnie and clyde", ["ninety", "seven", "bonnie", "and", "clyde"]),
+        ("mom's spaghetti", "moms spaghetti"),
+        ("moms spaghetti", "moms spaghetti"),
+        ("'Cause I'm runnin'!", "because im running"),
+        ("cuz im running", "because im running"),
+        ("kill 'em all", "kill them all"),
+        ("hey Em, yo' turn, yo", "hey em your turn yo"),
+        ("'97 Bonnie & Clyde", "ninety seven bonnie and clyde"),
+        ("97 bonnie and clyde", "ninety seven bonnie and clyde"),
     ],
 )
-def test_rap_and_standard_spellings_normalize_to_the_same_tokens(query, expected):
-    aliases = build_aliases()
-    tokens, _ = normalize_query(query, aliases)
-    assert tokens == expected
+def test_ways_to_write_a_word_count_as_one(typed, words):
+    _, _, printed = make_corpus({"a": ["yo"]})
+    assert tokens(typed, learn_spellings(printed)) == words.split()
 
 
-def test_phrase_bigrams_break_ties_and_locate_the_exact_line_and_timestamp():
-    songs, lyrics, lines, words = _mini_corpus()
-    index = StanBM25Index(songs, lyrics, lines, words)
-
-    out = index.search("mom's spaghetti", top_k=5)
-    top, second = out["results"][0], out["results"][1]
-    assert top["doc_id"] == "ost/lose"
-    assert second["doc_id"] == "bme/loud"
-    assert top["phrase_score"] > 0
-    assert second["phrase_score"] == 0
-    assert top["matched_phrases"] == ["moms spaghetti"]
-    assert top["best_line"]["line"] == 2
-    assert top["best_line"]["stanza"] == 2
-    assert top["best_line"]["start_sec"] == 45.2
+def test_a_censored_word_does_not_change_the_letter_it_starts_with():
+    _, _, words = make_corpus({"a": ["a** a** a"]})
+    found, spellings = split_words(words)
+    assert found["token"].tolist() == ["ass", "ass", "a"]
+    assert tokens("a", spellings) == ["a"]
 
 
-def test_explanation_contributions_sum_to_total_bm25_score():
-    songs, lyrics, lines, words = _mini_corpus()
-    index = StanBM25Index(songs, lyrics, lines, words)
-
-    out = index.search("dear slim still aint calling", top_k=3)
-    top = out["results"][0]
-    assert top["doc_id"] == "mmlp/letter"
-    uni_sum = sum(r["contribution"] for r in top["term_rows"])
-    bi_sum = sum(r["contribution"] for r in top["phrase_rows"])
-    assert uni_sum == pytest.approx(top["unigram_score"])
-    assert bi_sum == pytest.approx(top["phrase_score"])
-    assert uni_sum + bi_sum == pytest.approx(top["bm25_score"])
+def test_a_line_typed_as_it_is_printed_gives_the_words_of_the_index():
+    _, lines, words = make_corpus({"a": ["'Cause Runnin' 99 '", "Zoë's rock-n-roll & O'Neal"]})
+    found, spellings = split_words(words)
+    assert found["token"].tolist() == tokens(" ".join(lines["text"]), spellings)
 
 
-def test_scope_filters_separate_tiers_and_skits():
-    songs, lyrics, lines, words = _mini_corpus()
-    index = StanBM25Index(songs, lyrics, lines, words)
-
-    assert index.search("public service", scope="all")["results"][0]["doc_id"] == "mmlp/psa"
-    assert index.search("public service", scope="songs")["results"] == []
-    assert index.search("public service", scope="skits")["results"][0]["doc_id"] == "mmlp/psa"
-    assert index.search("nowadays talking", scope="tier3")["results"][0]["doc_id"] == "guest/dre"
-    assert index.search("nowadays talking", scope="tier1")["results"] == []
-
-
-def test_streaming_links_keep_one_per_platform_plus_musicbrainz():
-    cleaned = clean_streaming_links(
-        [
-            "https://open.spotify.com/track/1",
-            "https://open.spotify.com/track/2",
-            "https://music.apple.com/us/song/9",
-        ],
-        recording_id="abc-123",
-    )
-    assert [c["label"] for c in cleaned] == ["Spotify", "Apple Music", "MusicBrainz"]
+def test_places_are_blocks_of_about_eight_lines():
+    _, lines, _ = make_corpus({"short": ["x"] * 3, "long": ["x"] * 19})
+    lines.loc[lines["line"] == 1, "start"] = float("nan")
+    blocks = find_blocks(lines).drop_duplicates(["song_id", "first"])
+    assert blocks[["song_id", "first", "last", "start"]].values.tolist() == [
+        ["short", 1, 3, 20.0],
+        ["long", 1, 8, 20.0],
+        ["long", 9, 19, 90.0],
+    ]
 
 
-def test_public_export_blocks_any_lyric_leakage():
-    songs, lyrics, lines, words = _mini_corpus()
-    index = StanBM25Index(songs, lyrics, lines, words)
-
-    public_payload = build_web_index_payload(index, include_full_lyrics=False, lines_df=lines)
-    assert_no_lyric_leakage(public_payload, lines)
-
-    leaked = build_web_index_payload(index, include_full_lyrics=False, lines_df=lines)
-    leaked["docs"][0]["snippet"] = "palms sweaty heavy"
-    with pytest.raises(ValueError, match="Forbidden lyric keys"):
-        assert_no_lyric_leakage(leaked, lines)
-
-    leaked_line = build_web_index_payload(index, include_full_lyrics=False, lines_df=lines)
-    leaked_line["docs"][0]["album"] = lines["text"].iloc[0]
-    with pytest.raises(ValueError, match="Raw lyric line leaked"):
-        assert_no_lyric_leakage(leaked_line, lines)
+@pytest.fixture
+def letters():
+    """Songs with so few different words that any two of them are often side by side."""
+    rng = random.Random(1)
+    texts = {id: [" ".join(rng.choices("abcdefgh", k=6)) for _ in range(20)] for id in "xyz"}
+    return make_corpus(texts)
 
 
-def test_insights_find_non_title_pinpoint_words():
-    songs, lyrics, lines, words = _mini_corpus()
-    index = StanBM25Index(songs, lyrics, lines, words)
-    insights = build_ir_insights(index, songs, lines, words)
-    words_found = [row["word"] for row in insights["pinpoint_words"]]
-    assert "salsa" in words_found
+def test_an_index_gives_at_most_three_words_in_a_row(letters):
+    index = build_index(*letters)
+    check_index(index, letters[2])
+    assert index["bigrams"]
+    for pair in pairwise(split_words(letters[2])[0]["token"][:5]):
+        key = ",".join(str(index["vocab"].index(word)) for word in pair)
+        index["bigrams"].setdefault(key, [1]).extend((0, 1))
+    with pytest.raises(ValueError, match="words in a row can be read from x"):
+        check_index(index, letters[2])
+
+
+def test_an_index_does_not_say_which_line_a_word_is_on(letters):
+    index = build_index(*letters)
+    index["postings"][0][0][2][0] = 2
+    with pytest.raises(ValueError, match="more exact than a block"):
+        check_index(index, letters[2])
+
+
+def test_words_side_by_side_beat_the_same_words_apart():
+    index = build_index(*make_corpus({"apart": ["red green blue"], "near": ["green red blue"]}))
+    assert titles(index, "red blue") == ["Song near", "Song apart"]
+    assert titles(index, "Red, BLUE purple?") == ["Song near", "Song apart"]
+    assert titles(index, "purple") == []
+
+
+def test_a_rare_word_beats_a_common_one():
+    texts = {id: ["the lazy dog"] for id in "abcdefgh"} | {"rare": ["zebra in stripes"]}
+    assert titles(build_index(*make_corpus(texts)), "the zebra")[0] == "Song rare"
+
+
+def test_the_search_finds_the_block_with_the_most_of_the_query():
+    texts = {"a": ["red"] + ["x"] * 8 + ["red blue"] + ["x"] * 9 + ["blue"] + ["x"] * 4}
+    search = Search(build_index(*make_corpus(texts)))
+    assert search.locate("red blue", 0) == [9, 1, 90.0, 16]
+    assert search.locate("green", 0) is None
+
+
+def test_scopes_keep_skits_and_guest_verses_apart():
+    facts = {"skit": {"is_skit": True}, "guest": {"tier": 3}}
+    index = build_index(*make_corpus({"own": ["hey"], "skit": ["hey"], "guest": ["hey"]}, facts))
+    assert titles(index, "hey", "songs") == ["Song own", "Song guest"]
+    assert titles(index, "hey", "skits") == ["Song skit"]
+    assert titles(index, "hey", "tier1") == ["Song own"]
+    assert titles(index, "hey", "tier3") == ["Song guest"]
+    assert len(titles(index, "hey", "all")) == 3
+
+
+def test_a_song_links_once_to_each_player_and_to_its_credits():
+    links = [f"https://open.spotify.com/track/{n}" for n in (1, 2)] + ["https://music.apple.com/9"]
+    index = build_index(*make_corpus({"a": ["hey"]}, {"a": {"links": links}}))
+    assert [(link["label"], link["url"]) for link in index["docs"][0]["links"]] == [
+        ("Spotify", links[0]),
+        ("Apple Music", links[2]),
+        ("MusicBrainz", "https://musicbrainz.org/recording/123"),
+    ]
+
+
+def test_cards_show_words_that_only_one_song_has_and_its_title_lacks():
+    texts = {
+        "salsa": ["zebra one", "zebra two", "zebra three", "salsa one", "salsa two", "salsa three"],
+        "b": ["both one", "both two", "both three", "echo", "echo", "echo"],
+        "c": ["both"],
+    }
+    songs, lines, words = make_corpus(texts)
+    cards = build_insights(build_index(songs, lines, words), songs, lines, words, locked=False)
+    assert [(card["word"], card["title"], card["tf"]) for card in cards["pinpoint_words"]] == [
+        ("zebra", "Song salsa", 3)
+    ]
+
+
+def test_cards_put_a_known_phrase_first_and_count_what_its_words_say_alone():
+    texts = {"a": ["moms spaghetti"], "b": ["moms"], "c": ["spaghetti"], "d": ["hey"]}
+    songs, lines, words = make_corpus(texts)
+    cards = build_insights(build_index(songs, lines, words), songs, lines, words, locked=False)
+    card = cards["signature_phrases"][0]
+    assert (card["phrase"], card["title"]) == ("moms spaghetti", "Song a")
+    # One of four songs is 2 bits. Each word alone leaves two songs open, so it gives 1.
+    assert (card["info_gain_bits"], card["synergy_bits"]) == (2, 1)
+
+
+def test_albums_and_years_are_compared_once_the_beliefs_are_locked():
+    texts = {f"sea{n}": ["ocean waves"] for n in range(5)}
+    texts |= {f"land{n}": ["mountain waves"] for n in range(5)}
+    texts["sea0"].append("dada")
+    texts["sea2"].append("hey dada")
+    facts = {id: {"album": id[:-1], "year": 1997 + int(id[-1])} for id in texts}
+    songs, lines, words = make_corpus(texts, facts)
+    index = build_index(songs, lines, words)
+    before, after = (build_insights(index, songs, lines, words, locked) for locked in (False, True))
+    assert set(after) - set(before) == {"album_signatures", "cross_era_echoes"}
+    words = {album["album"]: album["terms"][0]["word"] for album in after["album_signatures"]}
+    assert words == {"sea": "ocean", "land": "mountain"}
+    (echo,) = after["cross_era_echoes"]
+    assert (echo["query"], echo["song_count"], echo["year_span"]) == ("dada", 2, 2)
+
+
+def test_the_files_for_the_page_are_plain_json(letters, tmp_path):
+    songs, lines, words = letters
+    songs.loc[0, ["track", "seconds"]] = pd.NA
+    skit, line, word = make_corpus({"skit": ["hello there"]}, {"skit": {"is_skit": True}})
+    tables = [pd.concat(both) for both in ((songs, skit), (lines, line), (words, word))]
+    save_files(*tables, tmp_path)
+    index = json.loads((tmp_path / "stan_web_index.json").read_text())
+    assert index["docs"][0]["track"] is None and index["docs"][1]["seconds"] == 200
+    assert json.loads((tmp_path / "stan_ir_insights.json").read_text())["idf_shift"]

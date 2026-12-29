@@ -15,7 +15,7 @@ import yaml
 
 from stan.text import plain
 
-TIMESTAMP = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)")
+TIMESTAMP = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*")
 
 # Printed with the lyrics but not sung: "[Chorus]", "Verse 1: Proof", "(Hook: 2X)", "*Laughter*".
 HEADING = re.compile(
@@ -211,5 +211,8 @@ def _line_times(synced):
 
 def parse_stamps(synced):
     """(start in seconds, text) for each line of an LRC file. Blank text marks a pause."""
-    matches = (TIMESTAMP.match(line) for line in (synced or "").splitlines())
-    return [(int(m[1]) * 60 + float(m[2]), plain(m[3]).strip()) for m in matches if m]
+    return [
+        (int(stamp[1]) * 60 + float(stamp[2]), plain(line[stamp.end() :]).strip())
+        for line in (synced or "").splitlines()
+        if (stamp := TIMESTAMP.match(line))
+    ]

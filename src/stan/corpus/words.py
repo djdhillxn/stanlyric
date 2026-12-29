@@ -137,7 +137,7 @@ def usual_spelling(word, known):
         if form in USUAL:
             return USUAL[form]
     if form.isdigit():
-        return _number(form)
+        return number_words(form)
     if len(form) > 3 and form.endswith("in"):
         signs = [form + "g" in known, form not in known, word.endswith("'")]
         if sum(signs) > 1:
@@ -155,21 +155,21 @@ def _forms(word):
     return [word, low, low.strip("'")]
 
 
-def _number(digits):
+def number_words(digits):
     """A number in words, the way people say it: 1999 is "nineteen ninety nine"."""
     n = int(digits)
     if digits[0] == "0" and n:
-        return f"oh {_number(digits[1:])}"
+        return f"oh {number_words(digits[1:])}"
     if n < 20:
         return SMALL[n]
     if n < 100:
-        return f"{TENS[n // 10 - 2]} {_number(str(n % 10))}" if n % 10 else TENS[n // 10 - 2]
+        return f"{TENS[n // 10 - 2]} {number_words(str(n % 10))}" if n % 10 else TENS[n // 10 - 2]
     size, unit = (1000, "thousand ") if n >= 10_000 or n > 999 and n % 1000 < 10 else (100, "")
-    first, rest = _number(str(n // size)), n % size
+    first, rest = number_words(str(n // size)), n % size
     if not rest:
         return f"{first} {unit.strip() or 'hundred'}"
     oh = "oh " if not unit and rest < 10 else ""
-    return f"{first} {unit}{oh}{_number(str(rest))}"
+    return f"{first} {unit}{oh}{number_words(str(rest))}"
 
 
 # ---- Sounds ----

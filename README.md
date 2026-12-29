@@ -51,7 +51,8 @@ checking. No API key is needed.
 
 2. Open [`run_models.ipynb`](notebooks/run_models.ipynb) in
    [Colab](https://colab.research.google.com) with **File > Upload notebook** and follow its
-   steps, once for each model. Put the files it downloads in `data/answers`.
+   steps. It asks both models and saves their answers to the `stan` folder in your Google Drive.
+   Copy those files to `data/answers`.
 
 3. Split the 28 trial songs by hand. This opens a page in your browser:
 
@@ -81,15 +82,28 @@ checking. No API key is needed.
 The labels are saved in `labels/sections.csv`. They hold line numbers and names but no lyrics,
 so they belong in Git.
 
-## Search index and lyric fingerprints
+## Search the lyrics
 
-Build the lyric-free BM25 + phrase-bigram browser index and signature-word insights for the
-portfolio site, or run the retrieval benchmark:
+Find a song from a few words that you remember:
+
+```bash
+python -m stan.ir search "mom's spaghetti"
+```
+
+See how often the search finds the right song:
 
 ```bash
 python -m stan.ir evaluate
-python -m stan.ir export
 ```
+
+Write the two files that the search on the portfolio page needs:
+
+```bash
+python -m stan.ir export --output-dir ../djdhillxn.github.io/assets/json/stanlyric
+```
+
+The lyrics can't be read back from those files. They place words in blocks of about eight lines and
+show at most three words in a row. The export checks this before it saves anything.
 
 ## Work on it
 
@@ -101,7 +115,7 @@ pytest
 ruff check
 ```
 
-The notebooks run with the `stan` Conda environment.
+The audit notebook runs with the `stan` Conda environment, and `run_models.ipynb` on Colab.
 
 ## StanLyric
 

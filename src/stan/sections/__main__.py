@@ -1,6 +1,6 @@
 """Splits every song into sections, and says who performs each one. The steps, in order:
 
-ask    write the questions that notebooks/run_models.ipynb puts to a model on Google Colab
+ask    write the questions that notebooks/run_models.ipynb puts to the models on Google Colab
 label  split the trial songs by hand, in the browser
 score  see how often the models are right, and how many songs are left to check
 check  correct the songs that are most likely wrong, until 98% of lines should be right

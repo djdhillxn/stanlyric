@@ -15,7 +15,7 @@ LABELS = ROOT / "labels" / "sections.csv"
 COLUMNS = ["song_id", "text_id", "first_line", "type", "performers"]
 
 # The models in the order we trust them.
-MODELS = ["Gemma 4 31B", "Qwen3.8 27B", "Mistral Small 4"]
+MODELS = ["Gemma 4 31B", "Qwen3.8 27B"]
 
 
 def tidy(sections, sheet):

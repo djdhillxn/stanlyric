@@ -1,7 +1,7 @@
 # Stan: project plan
 
-Version 5, 2026-12-27. The code for phases 0 to 3 is done, and [section 4](#4-phases) shows what
-is next.
+Version 6, 2026-12-29. The code for phases 0 to 3 is done, and so is a lyric search for the
+portfolio. [Section 4](#4-phases) shows what is next.
 
 Stan is a data-driven story of Eminem's lyrics from 1996 to 2026. It is built on a new
 Eminem-only dataset and tracks what he raps about, how he raps it, and who he raps with over
@@ -118,6 +118,10 @@ Not used:
   without outputs. The site shows only derived numbers and short quotes.
 - **So does the music.** We use our own files, on one computer and in a private Colab. We save
   measurements, never audio, and none of it goes into Git or onto the site.
+- **The lyric search** finds a song from a few remembered words. It scores words, and pairs of
+  neighboring words, with BM25. The portfolio page runs it in the browser from one file. The lyrics
+  can't be read back from that file: it places words in blocks of about eight lines, and shows at
+  most three words in a row.
 - **Storage:** DuckDB and Parquet, with raw API responses cached.
 
 ### Limits to keep in mind
@@ -191,7 +195,7 @@ Sizes are guesses, in working sessions.
 ### Phase 2: what is left
 
 1. Label the 28 trial songs by hand, about 100 verses.
-2. Run Gemma and Qwen on Colab: first the trial songs, then the rest.
+2. Run the Colab notebook. It asks Gemma and then Qwen about all 429 songs.
 3. Check the songs that the labeling page lists. In simulations that took between 69 and 217 of
    the 277 songs that would be left, depending on how good the models are.
 
@@ -267,8 +271,8 @@ On top of those:
   raps differently as a guest.
 - **Popularity:** play counts, page views and chart peaks, compared with themes and craft. These
   are correlations only, because singles get promoted.
-- **Summaries:** in the same Colab session, the main model writes a short summary of every song,
-  album and era. These help us make sense of it all and give the site raw material.
+- **Summaries:** on Colab, the main model writes a short summary of every song, album and era.
+  These help us make sense of it all and give the site raw material.
 - *Main pictures:* the river of themes and the people timeline.
 
 ### Phase 7: his voice across the career
@@ -304,33 +308,30 @@ music comes from official players, and the story is written by hand.
 ## 5. Models: open, on Google Colab
 
 No paid AI services. The computer is an Apple M1 with 8 GB of RAM, so only small models run there.
-Open-weight models do all the LLM work as batch jobs on a Colab GPU, and we save their answers as
+Open-weight models do all the LLM work as batch jobs on a Colab A100, and we save their answers as
 tables. One session can answer several jobs.
 
-| Model | Job | Download | GPU it should run on |
-|---|---|---|---|
-| [Gemma 4 31B](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct), Google | Main reader: sections, themes, summaries | 23 GB | A100, H100 or G4 |
-| [Qwen3.8 27B](https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4), Alibaba | Second opinion on the same songs | 20 GB | A100, H100 or G4 |
-| [Mistral Small 4](https://huggingface.co/mistralai/Mistral-Small-4-119B-2603-NVFP4), Mistral | Backup if the others refuse explicit lyrics | 71 GB | G4 |
+| Model | Job | Download |
+|---|---|---|
+| [Gemma 4 31B](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct), Google | Main reader: sections, themes, summaries | 23 GB |
+| [Qwen3.8 27B](https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4), Alibaba | Second opinion on the same songs | 20 GB |
 
-All three are compressed versions, and all are free to use under the Apache 2.0 license.
-[`run_models.ipynb`](../notebooks/run_models.ipynb) runs any of them.
+Both are compressed versions, and both are free to use under the Apache 2.0 license.
+[`run_models.ipynb`](../notebooks/run_models.ipynb) asks one after the other.
 
 - **Why Gemma leads:** it had the best score of any open model in LALA (October 2026), where
   experts graded answers about literature and language. It beat DeepSeek R1, which is more than 20
   times its size. Qwen3.8 wasn't in that test.
-- **Why Qwen3.8 is second, not Qwen4:** it runs on the same A100 as Gemma. Qwen4 needs an H100 or
-  G4, and no release of vLLM, the program that runs the models, supports it yet. We can add it
-  when one does.
-- **Pop culture:** Gemma scores highest of the three on this on the UGI leaderboard, and Qwen3.8
-  lowest, so Gemma's word counts first.
+- **Why Qwen3.8 is second, not Qwen4:** Qwen4 is too big for an A100.
+- **Pop culture:** Gemma beats Qwen3.8 on this on the UGI leaderboard, so Gemma's word counts
+  first.
 - **Refusals are the main risk.** The same leaderboard rates willingness on touchy prompts out of
-  10. Gemma gets 1 to 2.5, Qwen3.8 gets 3 to 4, and Mistral Small 4 just over 4.
-- **So the first job is a trial.** Each model splits the same 28 songs, about 100 verses,
-  including some of the most violent. We compare refusals, and agreement with labels made by hand.
-- **Size limit:** the largest GPU Colab offers has 96 GB. DeepSeek V4 Flash (160 GB) and anything
-  bigger won't fit.
-- **Plans:** a third-party guide says the H100 and G4 have needed Pro+ since August 2026.
+  10. Gemma gets 1 to 2.5, and Qwen3.8 gets 3 to 4. Our form has no room for a refusal, so one
+  would look like a careless answer.
+- **That is what the 28 trial songs are for.** They are about 100 verses, some of them the most
+  violent he has. The labels made by hand show how careful each model was. If neither was, we try
+  a Mistral model that fits.
+- **Size limit:** a model has to fit in the 40 GB of an A100.
 - **Batch jobs only:** Colab's rules don't allow hosting web services, so the models run inside
   the notebook.
 
@@ -338,6 +339,8 @@ All three are compressed versions, and all are free to use under the Apache 2.0 
 
 - [x] Speed against Guinness: about 3% low
 - [x] Syllables against an expert's transcription of seven songs: the same in 99.4% of words
+- [x] Lyric search: three to five words of a song bring it up first 83% of the time, and longer
+  pieces 99% of the time
 - [ ] Who raps what: 98% of lines right, judging by the songs labeled by hand
 - [ ] Rhymes against the same transcription, and rhyme density against DopeLearning
 - [ ] Vocabulary against The Pudding
@@ -362,7 +365,7 @@ Settled:
 4. **Audio:** in, from our own files. It has to pass the pilot first.
 5. **Website stack:** SvelteKit.
 6. **Archive:** everything in `archive/` stays local, with an ignore rule.
-7. **Old portfolio page:** the Stan site replaces the live StanLyric page.
+7. **Portfolio page:** a lyric search for now. The Stan site replaces it in phase 9.
 8. **Fan beliefs:** start from a drafted list and edit it before seeing any results.
 
 Still open:
@@ -388,7 +391,7 @@ Still to do:
 
 ```text
 stan/
-|-- src/stan/     # sources, corpus and sections now; craft, themes, people, voice, export to come
+|-- src/stan/     # sources, corpus, sections and ir, the lyric search; the rest to come
 |-- notebooks/    # 01_corpus_audit, and run_models for Colab
 |-- labels/       # labels made by hand: line numbers and names, no lyrics
 |-- site/         # SvelteKit app, to come
@@ -426,7 +429,6 @@ which only matters if we ever use it.
 - [LALA, a literary and linguistic analysis benchmark (2026)](https://arxiv.org/abs/2610.34080)
 - [UGI leaderboard: refusals and pop-culture knowledge](https://huggingface.co/spaces/DontPlanToEnd/UGI-Leaderboard)
 - [Google Colab FAQ](https://research.google.com/colaboratory/faq.html)
-- [Colab GPUs and plans, a third-party guide](https://fastero.com/blog/google-colab-gpu)
 
 [swift]: https://www.eurekalert.org/news-releases/1098931
 [tupac]: https://www.rug.nl/news/2021/08/how-changing-his-accent-helped-rapper-2pac-to-forge-a-credible-west-coast-identity?lang=en

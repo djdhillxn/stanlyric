@@ -150,10 +150,10 @@ def test_trial_songs_start_with_repeated_stanzas_as_hooks(monkeypatch):
     assert solo["sections"] == [section(n, type) for n, type in types]
 
 
-def test_the_notebook_offers_the_models_we_rank():
+def test_the_notebook_asks_the_models_we_rank():
     cells = json.loads((ROOT / "notebooks" / "run_models.ipynb").read_text())["cells"]
-    offered = re.search(r"^model = .*# @param (.*)$", "".join(cells[1]["source"]), re.M)
-    assert json.loads(offered[1]) == splits.MODELS
+    code = "".join(line for cell in cells for line in cell["source"])
+    assert re.findall(r'^    "(.+)": \[$', code, re.M) == splits.MODELS
 
 
 def test_songs_to_check_start_with_the_least_certain(monkeypatch):

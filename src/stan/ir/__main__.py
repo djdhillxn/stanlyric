@@ -1,41 +1,23 @@
-"""Builds, evaluates, and exports the Eminem lyric retrieval index and signature insights.
+"""Searches Eminem's lyrics, and prepares the search page of the portfolio.
 
-evaluate  benchmark unigram vs slang-normalized vs phrase-bigram BM25 across 429 songs
-export    write lyric-free `stan_web_index.json` and `stan_ir_insights.json` artifacts
+search    find the songs that a few remembered words are most likely from
+evaluate  measure how often the search finds the right song
+export    write the page's two files, after checking that no lyrics can be read from them
 """
 
 import argparse
+import json
 from pathlib import Path
 
-from stan.ir.bm25 import StanBM25Index, load_corpus_tables
-from stan.ir.evaluate import run_benchmarks
-from stan.ir.export import export_portfolio_artifacts
+import pandas as pd
+
+from stan.ir.evaluate import evaluate
+from stan.ir.index import build_index, check_index
+from stan.ir.insights import build_insights
+from stan.ir.search import SCOPES, Search
 from stan.paths import PROCESSED, ROOT
 
-DEFAULT_EXPORT = ROOT / "data" / "export"
-
-
-def _print_benchmarks(benchmarks):
-    for key in ("short_3_5", "medium_5_12"):
-        suite = benchmarks[key]
-        print(f"\n{suite['label']} (n={suite['hybrid_phrase_bm25']['n_queries']}):")
-        for variant, label in (
-            ("legacy_unigram", "Legacy raw unigram BM25 "),
-            ("slang_unigram", "Slang-normalized unigram"),
-            ("hybrid_phrase_bm25", "Hybrid unigram + phrase "),
-        ):
-            m = suite[variant]
-            print(
-                f"  {label}: Hit@1={100 * m['hit@1']:5.1f}%  "
-                f"Hit@5={100 * m['hit@5']:5.1f}%  "
-                f"MRR@10={m['mrr@10']:.3f}  NDCG@10={m['ndcg@10']:.3f}"
-            )
-    golden = benchmarks["golden_stans"]
-    gm = golden["hybrid_phrase_bm25"]
-    print(
-        f"\n{golden['label']} (n={gm['n_queries']}): "
-        f"Hit@1={100 * gm['hit@1']:.1f}%  Hit@3={100 * gm['hit@3']:.1f}%  MRR@10={gm['mrr@10']:.3f}"
-    )
+BELIEFS = ROOT / "docs" / "fan_priors.md"
 
 
 def main():
@@ -44,49 +26,50 @@ def main():
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    sub.add_parser("evaluate", help="run synthetic and golden retrieval benchmarks")
-
-    exp = sub.add_parser("export", help="export static JSON artifacts for the portfolio")
-    exp.add_argument(
-        "--output-dir",
-        type=Path,
-        default=DEFAULT_EXPORT,
-        help="folder to write stan_web_index.json and stan_ir_insights.json",
-    )
-    exp.add_argument(
-        "--include-full-lyrics",
-        action="store_true",
-        help="local-only dev flag; never commit full-lyrics artifacts to GitHub Pages",
-    )
-
+    steps = parser.add_subparsers(dest="step", required=True)
+    search = steps.add_parser("search")
+    search.add_argument("words", nargs="+")
+    search.add_argument("--scope", choices=SCOPES, default="songs")
+    steps.add_parser("evaluate")
+    export = steps.add_parser("export")
+    export.add_argument("--output-dir", type=Path, default=ROOT / "data" / "export")
     args = parser.parse_args()
-    if args.command == "evaluate":
-        tables = load_corpus_tables(PROCESSED)
-        index = StanBM25Index(
-            tables["songs"], tables["lyrics"], tables["lines"], tables["words"]
-        )
-        print(
-            f"Indexed {index.size} tracks ({len(index.vocab):,} canonical terms, "
-            f"{len(index.bigrams):,} phrase bigrams)"
-        )
-        _print_benchmarks(run_benchmarks(index, tables["lines"]))
-    elif args.command == "export":
-        summary = export_portfolio_artifacts(
-            args.output_dir,
-            processed_dir=PROCESSED,
-            include_full_lyrics=args.include_full_lyrics,
-        )
-        print(
-            f"Wrote {summary['index_path']} "
-            f"({summary['n_docs']} tracks, {summary['vocab_size']:,} terms, "
-            f"{summary['bigram_count']:,} bigrams, "
-            f"{summary['raw_kb']:.1f} KB raw / {summary['gzip_kb']:.1f} KB gzip)"
-        )
-        print(f"Wrote {summary['insights_path']}")
-        print(f"Wrote {summary['sample_path']}")
-        _print_benchmarks(summary["benchmarks"])
+
+    songs, lines, words = (
+        pd.read_parquet(PROCESSED / f"{name}.parquet") for name in ("songs", "lines", "words")
+    )
+    if args.step == "search":
+        print_results(Search(build_index(songs, lines, words)), " ".join(args.words), args.scope)
+    elif args.step == "evaluate":
+        print("How often the right song comes first / in the top 5:\n")
+        print(evaluate(songs, lines, words).to_string())
+    elif args.step == "export":
+        save_files(songs, lines, words, args.output_dir)
+
+
+def print_results(search, query, scope):
+    """Print the ten best songs, and where in each one the words are."""
+    for song, score in search.rank(query, scope)[:10]:
+        facts = search.songs[song]
+        first, _, start, last = search.locate(query, song)
+        time = "" if start is None else f", from {int(start // 60)}:{int(start % 60):02}"
+        print(f"{score:6.2f}  {facts['title']} ({facts['year']}), lines {first}-{last}{time}")
+
+
+def save_files(songs, lines, words, folder):
+    """Write the index and the facts for the cards, for assets/json/stanlyric in the portfolio."""
+    index = build_index(songs, lines, words)
+    check_index(index, words)
+    locked = "**Status: Locked" in BELIEFS.read_text()
+    insights = build_insights(index, songs, lines, words, locked)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, content in {"stan_web_index": index, "stan_ir_insights": insights}.items():
+        # `default` is for numpy's whole numbers, which JSON doesn't know.
+        text = json.dumps(content, default=int, ensure_ascii=False, separators=(",", ":"))
+        (folder / f"{name}.json").write_text(text)
+        print(f"{folder / name}.json: {len(text.encode()) / 1e6:.2f} MB")
+    if not locked:
+        print(f"Albums and echoes are left out until {BELIEFS.relative_to(ROOT)} is locked.")
 
 
 if __name__ == "__main__":

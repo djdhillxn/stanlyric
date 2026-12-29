@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from stan.corpus.lines import lay_out, parse_stamps
+from stan.corpus.lines import TIMESTAMP, lay_out, parse_stamps
 from stan.corpus.songs import SCOPE, aliases, core_title, song_key
 from stan.corpus.words import describe_words, find_repeats
 from stan.sources import lrclib
@@ -120,7 +120,7 @@ def _same_song(one, other):
 
 
 def _judge(version, seconds):
-    text = plain(version["plainLyrics"] or "")
+    text = TIMESTAMP.sub("", plain(version["plainLyrics"] or ""))
     words = _words(text)
     length = version["duration"] or 0
     lines = parse_stamps(version["syncedLyrics"])

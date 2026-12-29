@@ -1,7 +1,7 @@
 # Data card
 
 What is in the Stan corpus, where it comes from, and how far to trust it. Numbers are from
-the build on 2026-12-27. The [audit notebook](../notebooks/01_corpus_audit.ipynb) recomputes
+the build on 2026-12-29. The [audit notebook](../notebooks/01_corpus_audit.ipynb) recomputes
 the coverage figures.
 
 ## At a glance
@@ -9,10 +9,10 @@ the coverage figures.
 | | Songs | With lyrics | With line timing | With word timing |
 |---|---|---|---|---|
 | Studio albums and their bonus tracks | 222 | 100% | 98.2% | 44.1% |
-| D12 and Bad Meets Evil albums | 56 | 100% | 76.8% | 14.3% |
+| D12 and Bad Meets Evil albums | 56 | 100% | 80.4% | 14.3% |
 | Other songs he leads | 48 | 89.6% | 85.4% | 27.1% |
 | Guest verses | 116 | 93.1% | 81.9% | 38.8% |
-| **All** | **442** | **97.1%** | **89.8%** | **37.1%** |
+| **All** | **442** | **97.1%** | **90.3%** | **37.1%** |
 
 The songs run from *Infinite* (November 1996) to a guest verse on IDK's *WELCOME* (November
 2026) and hold about 365,000 words, counting everyone on each song. There are also 52 skits,
@@ -72,7 +72,7 @@ All in `data/processed`, joined by `song_id`.
   or end.
 - `named` lists who performs a line, if a heading in some version of the lyrics says so. `heading`
   is only what the chosen version has.
-- `repeated` marks a line that says the same as an earlier one in its song: 16.4% of lines.
+- `repeated` marks a line that says the same as an earlier one in its song: 16.5% of lines.
 - `ad_lib` marks the words printed in brackets: 3.3% of words.
 
 ## How words are described
@@ -126,7 +126,7 @@ song, even a censored one.
 - **13 songs have no lyrics** on LRCLIB: *Any Man*, *Front Page*, *Freestyle* (DJ Kay Slay),
   *Fuck Off*, *Get Back*, *Green and Gold*, *I Remember*, *I'm Gone*, *Microphone Autopsy*,
   *My Ballz*, *No More to Say*, *Pistol Poppin'* and *What the Beat*.
-- **32 songs have no usable timing**, including all 10 on *The Underground EP*. Four are
+- **30 songs have no usable timing**, including all 10 on *The Underground EP*. Four are
   album songs: *313*, *No One's Iller*, *One Shot 2 Shot* and *When the Music Stops*.
 - **Three skits have no words:** *Curtains Up* on *The Eminem Show*, *Final Thought* on *Encore*
   and *Bizarre* on *D12 World*. The first one [has none to transcribe][curtains].
@@ -155,6 +155,9 @@ song, even a censored one.
 Lyrics are copyrighted. They stay on this computer, Git ignores them, and nothing published
 from this project includes them beyond short quotes. The site and notebooks use derived
 numbers only.
+
+The lyric search on the portfolio page needs an index of the words. The lyrics can't be read back
+from it: it places words in blocks of about eight lines, and shows at most three words in a row.
 
 To add a new album, put its MusicBrainz release in `scope.toml` and run
 `python -m stan.corpus --refresh`.

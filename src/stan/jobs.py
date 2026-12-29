@@ -1,7 +1,7 @@
 """Questions for the open models on Google Colab, and the answers that come back.
 
 A job is a file with one question per line: the messages for the model, and a JSON schema that
-says what its answer must look like. `notebooks/run_models.ipynb` puts the questions to a model
+says what its answer must look like. `notebooks/run_models.ipynb` puts the questions to each model
 and writes a file with one answer per line. Questions contain lyrics, so both kinds of file stay
 in data/, which Git ignores.
 """
