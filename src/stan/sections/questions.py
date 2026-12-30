@@ -4,7 +4,7 @@ import tomllib
 from pathlib import Path
 
 from stan.corpus.songs import aliases
-from stan.jobs import question
+from stan.jobs import question, record
 from stan.sections.sheets import SOMEONE_ELSE
 
 TRIAL = tomllib.loads((Path(__file__).parent / "trial.toml").read_text())
@@ -92,14 +92,5 @@ def answer_form(sheet):
         },
         "sure": {"type": "boolean"},
     }
-    sections = {"type": "array", "items": _record(section), "minItems": 1, "maxItems": 80}
-    return _record({"sections": sections})
-
-
-def _record(properties):
-    return {
-        "type": "object",
-        "properties": properties,
-        "required": list(properties),
-        "additionalProperties": False,
-    }
+    sections = {"type": "array", "items": record(section), "minItems": 1, "maxItems": 80}
+    return record({"sections": sections})

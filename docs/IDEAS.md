@@ -1,20 +1,21 @@
 # Stan: ideas to pick from
 
-Brainstorm, 2026-12-29. This is a menu, not a plan. Once the ideas are picked, [PLAN.md](PLAN.md)
-gets rewritten around them. Everything here is free, apart from the Colab time we already have.
+Brainstorm, 2026-12-29. **Ideas 1 to 5 were picked the same day.** Their code is done, and
+[phase 4 of the plan](PLAN.md#phase-4-what-the-songs-are-about) says how they work. The rest is
+still a menu. Everything here is free, apart from the Colab time we already have.
 
 - [Short answers](#short-answers)
 - [What quick tests showed](#what-quick-tests-showed)
 - [The ideas, best first](#the-ideas-best-first)
-- [How ideas 1 to 4 would work](#how-ideas-1-to-4-would-work)
-- [Three ways to go](#three-ways-to-go)
-- [Models, data and test searches](#models)
+- [Topic modeling, four ways](#topic-modeling-four-ways)
+- [Models](#models)
+- [Free data](#free-data)
 
 ## Short answers
 
-**Are we doing topic modeling?** Not yet. It was planned as phase 6, behind the cleanup, the rhymes
-and the voice. With the voice shelved, it should come next. It doesn't have to wait until we know
-who raps what: 128 of his songs have no guests at all, and that is plenty to start on.
+**Are we doing topic modeling?** Yes, it is phase 4 now. It used to wait behind the rhymes and the
+voice. It doesn't have to wait until we know who raps what either: 128 of his songs have no guests
+at all, and that is plenty to start on.
 
 **Reduce the dimensions first, or cluster first?** Reduce first, then cluster. Then reduce again,
 only to draw the picture:
@@ -39,11 +40,11 @@ are crime stories with the police on someone's trail, told in different words. O
 than one of a song's five closest songs by meaning is also among its five closest by words. Not
 every pair holds up: *Baby* and *Groundhog Day* have little in common that we can see.
 
-**What about MIDI?** It is good for one small extra, not for a chapter. MIDI files exist for about 65
-of his songs, and they are fan-made copies of the beats. Of the 61 we measured, 34 run longer than
-two and a half minutes, and 19 stop within one. Only *Stan*, *Love the Way You Lie* and *Lighters*
-have the whole song's words timed to the beat. Playing the files on the site would still be playing
-his music.
+**What about MIDI?** It is good for one small extra, not for a chapter. MIDI files exist for about
+65 of his songs, and they are fan-made copies of the beats. Of the 61 we measured, 34 run longer
+than two and a half minutes, and 19 stop within one. Only *Stan*, *Love the Way You Lie* and
+*Lighters* have the whole song's words timed to the beat. Playing the files on the site would still
+be playing his music.
 
 **What is left of the voice plan for free?** How fast he raps, but not how he sounds:
 
@@ -69,7 +70,7 @@ over time, because the [fan beliefs](fan_priors.md) aren't locked yet.
 | Do embeddings of the lyrics? | 12 topics. Fathers and daughters, crime in the news, and childhood stories came out clean. The biggest was a mush of *life*, *world* and *feel* | Better, not good enough |
 | Do the songs fall into groups? | 13 groups, with 11 of 125 songs left out, and reruns agreed 0.75. Some look right, such as six songs about never giving up. But songs with the same subject on Wikipedia landed together only 17% of the time, against 11% by luck | Promising, not proven |
 | Does meaning beat shared words? | At telling whether two songs share a subject: 0.63 against 0.55, where 0.5 is guessing | A small but real gain |
-| Does search by meaning help? | We wrote [16 searches](#test-searches), such as "a son who is furious at his mother". Word search put a right song first in 4 of them, BERT in 8, and both together in 11. BERT alone often missed badly | Yes, on top of word search |
+| Does search by meaning help? | We wrote 16 searches, such as "a son who is furious at his mother". Word search put a right song first in 4 of them, BERT in 8, and both together in 11. BERT alone often missed badly | Yes, on top of word search |
 | Can it tell Slim from Marshall? | With his names hidden, no better than guessing | Needs labels |
 | Can it sort songs from joking to serious? | It put *Kim* among the jokes | Not yet |
 
@@ -81,7 +82,9 @@ clustering won't fix that. Better text and better embeddings might, which is why
 artist, so songs were matched by name. *Lose Yourself* landed next to Daft Punk's *Lose Yourself to
 Dance*. Only 63 of his songs were in there anyway.
 
-**Not tested yet:** a modern embedding model, and describing a verse before embedding it.
+**Not tested yet:** a modern embedding model, and describing a verse before embedding it. The Colab
+run of phase 4 does both. It is measured on all 429 songs and on 48 searches instead of 16, so the
+plan has its own marks to beat.
 
 ## The ideas, best first
 
@@ -90,7 +93,7 @@ few, and large is a project of its own.
 
 ### Must do
 
-These build on each other, so they make one phase.
+Picked. These build on each other, so they make one phase.
 
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
@@ -101,7 +104,7 @@ These build on each other, so they make one phase.
 
 ### Should do
 
-Cheap once the first four exist.
+Cheap once the first four exist. Number 5 was picked too.
 
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
@@ -145,21 +148,7 @@ These measure change over time, so the beliefs have to be locked first.
 
 Out for now: anything that needs recordings. Out for good: a lyric generator and voice cloning.
 
-## How ideas 1 to 4 would work
-
-1. **On Colab:** Gemma and Qwen describe each verse in one sentence, without quoting it, and fill in
-   a short form. Then an embedding model turns both the lyrics and the sentences into vectors.
-2. **First checkpoint:** the new vectors have to beat the old models on the same tests. If they
-   don't, we stop and rethink.
-3. **On the Mac:** run the topic models, find the pairs and draw the map.
-4. **Later:** once we know who raps what, run it again on all 429 songs with lyrics.
-
-**One rule for the site:** embeddings of the lyrics stay private. Researchers [rebuilt 92% of short
-texts][inversion] exactly from their embeddings, so publishing them could give the lyrics away.
-Embeddings of our own sentences are fine, and so are lists of similar songs. That is one more reason
-to start with idea 1.
-
-**The four ways to find topics**
+## Topic modeling, four ways
 
 | | Method | What it shows |
 |---|---|---|
@@ -168,12 +157,13 @@ to start with idea 1.
 | c | BERTopic on the sentences | Whether describing first helps. In [one study][summaries] it made topics more varied and about as coherent |
 | d | A list of themes drafted by the model and edited by hand | The most readable. Without a person's help, such lists [come out too generic][llm] |
 
-The first three can run now. The theme list waits for the locked beliefs, because it has to cover
-them.
+The first three run on the first answers from Colab. The theme list waits for the locked beliefs,
+because it has to cover them.
 
 **The fair test**
 
-- Songs that Wikipedia lists under the same subject should land together. 61 songs have a subject.
+- Songs that Wikipedia lists under the same subject should land together. 58 songs share a subject
+  with another one.
 - The topics should match verses labeled by hand.
 - Reruns should give the same topics.
 - People should be able to spot the odd one out (idea 6).
@@ -188,17 +178,6 @@ Companies use the same family of tools:
 - [A study of S&P 500 reports][fin] got clear topics from BERTopic only with embeddings made for
   finance. Our tests hint at the same: the results changed a lot from one embedding to the next.
 
-## Three ways to go
-
-- **A. The core (recommended).** Ideas 1 to 4 as the next phase, then 5. It shows the most skill, and
-  most of the other ideas build on it.
-- **B. Quick win.** Ideas 3 and 4, and the list of similar songs from 5. These only need embeddings,
-  so there is something to show soonest. The topics have to wait.
-- **C. Story first.** Lock the beliefs, then do 1, 2, 8 and 9. The river of themes comes sooner, and
-  the map later.
-
-Any other mix of numbers works too.
-
 ## Models
 
 [sentence-transformers](https://sbert.net) is still the right library, but its classic models are now
@@ -207,18 +186,30 @@ files][mteb]. Higher is better.
 
 | Model | Score | Size | License | Good for |
 |---|---|---|---|---|
-| [Qwen3-Embedding 8B][qwen8] | 58.6 | 15.1 GB | Apache 2.0 | Colab, first choice |
+| [Qwen3-Embedding 8B][qwen8] | 58.6 | 15.1 GB | Apache 2.0 | Colab. **Picked** |
 | [Qwen3-Embedding 4B][qwen4] | 57.5 | 8.0 GB | Apache 2.0 | Colab, lighter |
 | [Harrier 0.6B][harrier], Microsoft | 56.7 | 1.2 GB | MIT | The Mac |
 | [EmbeddingGemma 2][gemma], Google | 51.7 | 1.5 GB | Apache 2.0 | A browser, in a compressed version |
 | [all-mpnet-base-v2][mpnet] | 46.6 | 0.4 GB | Apache 2.0 | The classic choice |
 | [all-MiniLM-L6-v2][minilm] | 44.9 | 0.1 GB | Apache 2.0 | Small enough for a web page |
 
+**For the search page,** the model has to be small, because every visitor downloads it. GIST-small
+takes 34 MB in its compressed version, and EmbeddingGemma 2 at least 157 MB. These scores are
+averages over 17 of the benchmark's English tasks:
+
+| Model | Grouping texts | Finding texts | Judging how alike two texts are |
+|---|---|---|---|
+| [GIST-small][gist]. **Picked** | 49.0 | 52.8 | 86.5 |
+| [gte-small][gte] | 48.3 | 52.3 | 85.5 |
+| [bge-small][bge] | 47.9 | 54.1 | 75.1 |
+| [all-MiniLM-L6-v2][minilm] | 44.4 | 47.1 | 72.6 |
+| Qwen3-Embedding 8B, to compare | 60.9 | 70.0 | 89.9 |
+
 ## Free data
 
 | Source | Used for | Songs of his |
 |---|---|---|
-| Wikipedia's "Songs about…" categories | Checking topics | 61 with a useful subject |
+| Wikipedia's "Songs about…" categories | Checking topics | 58 that share a subject |
 | [Billboard Hot 100 file][charts] | Hits against album cuts | About 115 |
 | [ListenBrainz][plays] | Play counts, without a key | 434 of 442 |
 | [AcousticBrainz][acoustic] | Tempo. It was right for the six songs an expert had timed, once doubled values were halved. Its makers [closed it over quality][closing] | 380 of 442 |
@@ -232,35 +223,10 @@ files][mteb]. Higher is better.
 - ListenBrainz also lists songs that people play together. For *Mockingbird* and *Rap God*, those
   were mostly big hits by other artists.
 
-## Test searches
-
-The 16 searches from the quick test, with the songs that count as right. The mark to beat: a right
-song first in 11 of them, and in the top five in 15.
-
-| Search | Right songs |
-|---|---|
-| a son who is furious at his mother | *Cleanin' Out My Closet*, *My Mom* |
-| a father telling his little girl that everything will be all right | *Mockingbird*, *Hailie's Song*, *When I'm Gone* |
-| a murder suspect running from the police | *Framed*, *Backstabber* |
-| mourning a best friend who died | *You're Never Over* |
-| too poor to pay the bills | *Rock Bottom* |
-| a boy who gets beaten up by a bully at school | *Brain Damage* |
-| nobody can rap as well as I can | *Rap God*, *Greatest* |
-| fans and reporters will not leave me alone | *The Way I Am* |
-| depressed and addicted to pills | *Going Through Changes*, *Déjà vu* |
-| angry about the president and the war | *Mosh*, *Square Dance*, *We as Americans* |
-| you only get one chance to make it | *Lose Yourself* |
-| a man who shoots into a crowd at a concert | *Darkness* |
-| a teacher warning children about drugs | *The Kids* |
-| a fan who wants revenge for his brother | *Bad Guy* |
-| a serial killer at night | *3 a.m.*, *Music Box* |
-| never give up, get back up and fight | *Survival*, *Phenomenal*, *Believe*, *Soldier*, *Rabbit Run* |
-
 [umap]: https://umap-learn.readthedocs.io/en/latest/clustering.html
 [apple]: https://performance-partners.apple.com/search-api
 [deezer]: https://developers.deezer.com/termsofuse
 [nmf]: https://github.com/jai-agrawal/eminem-lyrics
-[inversion]: https://arxiv.org/abs/2310.06816
 [tea]: https://papers.nips.cc/paper_files/paper/2009/hash/f92586a25bb3145facd64ab20fd554ff-Abstract.html
 [barron]: https://arxiv.org/abs/1710.06867
 [pun]: https://arxiv.org/abs/2509.12158
@@ -277,6 +243,9 @@ song first in 11 of them, and in the top five in 15.
 [gemma]: https://huggingface.co/google/embeddinggemma-2
 [mpnet]: https://huggingface.co/sentence-transformers/all-mpnet-base-v2
 [minilm]: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+[gist]: https://huggingface.co/avsolatorio/GIST-small-Embedding-v0
+[gte]: https://huggingface.co/thenlper/gte-small
+[bge]: https://huggingface.co/BAAI/bge-small-en-v1.5
 [charts]: https://github.com/utdata/rwd-billboard-data
 [plays]: https://listenbrainz.readthedocs.io/en/latest/users/api/popularity.html
 [acoustic]: https://data.metabrainz.org/pub/musicbrainz/acousticbrainz/dumps/

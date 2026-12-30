@@ -16,6 +16,9 @@ from stan.paths import ROOT
 JOBS = ROOT / "data" / "jobs"
 ANSWERS = ROOT / "data" / "answers"
 
+# The models in the order we trust them.
+MODELS = ["Gemma 4 31B", "Qwen3.8 27B"]
+
 
 def question(id, text_id, instructions, content, schema, trial=False):
     """One line of a job, about the lyrics that `text_id` stands for.
@@ -31,6 +34,16 @@ def question(id, text_id, instructions, content, schema, trial=False):
     key = hashlib.sha256(wording.encode()).hexdigest()[:12]
     names = {"id": id, "text_id": text_id, "key": key, "trial": trial}
     return names | {"messages": messages, "schema": schema}
+
+
+def record(properties):
+    """The JSON schema of an object that has all of these properties and no others."""
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
 
 
 def save_job(name, questions):

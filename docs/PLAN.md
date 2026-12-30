@@ -1,8 +1,8 @@
 # Stan: project plan
 
-Version 7, 2026-12-29. The code for phases 0 to 3 is done, and so is a lyric search for the
-portfolio. The voice, phases 4 and 7, is shelved because it costs money. What comes next is being
-picked in [IDEAS.md](IDEAS.md), and then this plan gets rewritten.
+Version 8, 2026-12-29. The code for phases 0 to 4 is done, and so is a lyric search for the
+portfolio. Next comes one Colab run, which answers the questions of phases 2 and 4 together. The
+voice is shelved, because it costs money. Its plan is in [VOICE.md](VOICE.md).
 
 Stan is a data-driven story of Eminem's lyrics from 1996 to 2026. It is built on a new
 Eminem-only dataset and tracks what he raps about, how he raps it, and who he raps with over
@@ -24,7 +24,7 @@ machine? Every chapter is one kind of evidence:
 | What he says | What does each self talk about, and when does each one show up? | Topic models, LLM labels, clustering | A river of themes from 1996 to 2026, with life events |
 | Who he talks about | Who is on his mind: Kim, Hailie, his mother, Proof, Dre? | Name finding, networks | A timeline with one lane per person |
 | How he builds a verse | Does Slim rhyme differently from Marshall? | Rhyme by sound, speed, vocabulary, flow | A verse you can see and play |
-| How he sounds | Can you hear who is talking? | Speech processing: timing, pitch, vowels, voice ID | A voice map, where every verse is a dot placed by its sound |
+| How he sounds ([shelved](VOICE.md)) | Can you hear who is talking? | Speech processing: timing, pitch, vowels, voice ID | A voice map, where every verse is a dot placed by its sound |
 | The verdict | Do the clues agree? | A classifier, a model that dates verses, the fan scorecard | A police line-up of his three selves |
 
 The ending is *The Death of Slim Shady* (2024). We give its Slim verses to a model that guesses
@@ -43,7 +43,7 @@ rediscovered it" an honest claim.
 
 ### What earlier studies found
 
-Some of the "known facts" are contested, and his voice is open ground:
+Some of the "known facts" are contested:
 
 - **Werner (2022)** is the closest academic study: 211 album songs, about 148K words. Profanity
   fell across the three eras critics describe, from 19 to 16.5 to 14 per 1,000 words. The study
@@ -56,8 +56,6 @@ Some of the "known facts" are contested, and his voice is open ground:
 - **Vocabulary verdicts depend on the method.** The Pudding's count puts him mid-pack (4,494
   unique words in his first 35,000). A Musixmatch study put him first (8,818 unique words across
   his 100 longest tracks).
-- **We found no acoustic study of his voice.** The methods have worked on others: [Taylor Swift's
-  accent over her career][swift], and [2Pac's][tupac].
 
 ## 2. Data
 
@@ -83,12 +81,11 @@ when one arrives.
 |---|---|---|---|
 | LRCLIB | Lyrics with a timestamp on each line, and on each word for some songs | Open API, no key | In use |
 | MusicBrainz | Track lists, first-release dates, credits, recording codes, links to official players | Open API, 1 request per second | In use |
-| Wikipedia | Confirms which songs count; guests, producers and writers MusicBrainz lacks; most life events; chart peaks later | Open API | In use |
+| Wikipedia | Confirms which songs count; guests, producers and writers MusicBrainz lacks; most life events; the subject of 58 songs; chart peaks later | Open API | In use |
 | CMU Pronouncing Dictionary | How words sound | Open data | In use |
-| Labeling by hand | Who raps which verse, fan beliefs, a small test set | A few hours | Page ready, labels next |
-| Recordings | How he sounds | Files we own | Phase 4 |
+| Labeling by hand | Who raps which verse, what 100 verses are about, fan beliefs | A few hours | Pages ready, labels next |
 | Genius official API | Samples, page views, fan and artist annotations | Free token | Phase 6, needs the token |
-| Last.fm | Listener and play counts, mood tags | Free key | Phase 6, needs the key |
+| ListenBrainz | Play counts | Open API, no key | Phase 6 |
 
 Not used:
 
@@ -116,13 +113,12 @@ Not used:
   new text if at least 95% of the words still match.
 - **Lyrics stay local.** They are ignored by Git, with a pre-commit check as a backstop. The one
   exception is a private Colab session, where the models read them. Those notebooks are committed
-  without outputs. The site shows only derived numbers and short quotes.
-- **So does the music.** We use our own files, on one computer and in a private Colab. We save
-  measurements, never audio, and none of it goes into Git or onto the site.
+  without outputs. The site shows only derived numbers, our own sentences and short quotes. Vectors
+  of the lyrics stay private too, because [they can be turned back into text][inversion].
 - **The lyric search** finds a song from a few remembered words. It scores words, and pairs of
   neighboring words, with BM25. The portfolio page runs it in the browser from one file. The lyrics
   can't be read back from that file: it places words in blocks of about eight lines, and shows at
-  most three words in a row.
+  most three words in a row. Phase 4 adds finding songs by what they are about.
 - **Storage:** DuckDB and Parquet, with raw API responses cached.
 
 ### Limits to keep in mind
@@ -180,133 +176,76 @@ Sizes are guesses, in working sessions.
 | 1 | **Collect** | At least 95% of album songs have lyrics and timing | 2–3 | Done 2026-12-24: 100% have lyrics, 98.2% have timing |
 | 2 | **Structure** | Every song is split into sections, and 98% of lines name the right performers | 2 | Code done. Next: the three steps below |
 | 3 | **Solid ground** | Every word has its sounds, skits and song facts are in, and hand work survives small fixes | 1–2 | Done 2026-12-27 |
-| 4 | **Voice pilot** | Five tests on 12 songs show whether his voice can be measured | 1–2 | Shelved 2026-12-29. It needs 17 tracks, $21.93 |
+| 4 | **What the songs are about** | Every verse has a plain sentence, we know which way of finding topics works best, and the map, the pairs and the search by meaning are ready | 2–3 | Code done 2026-12-29. Next: the steps below |
 | 5 | **How he builds a verse** | Rhyme, speed, vocabulary and swearing are measured, and checked against earlier studies | 2 | Needs phase 2 and the locked beliefs |
-| 6 | **Themes, people and personas** | Three kinds of topic model, his personas and the people in his life; first scorecard | 3–4 | Needs a list of themes and hand-labeled test verses |
-| 7 | **His voice across the career** | The voice map, with the parts that passed in phase 4 | 2–3 | Shelved with phase 4 |
-| 8 | **The verdict** | The clues are put together, and the scorecard is complete | 1–2 | |
-| 9 | **The site** | Live in the portfolio | 3–5 | |
+| 6 | **Themes over time, people and personas** | His themes from 1996 to 2026, his personas and the people in his life; first scorecard | 2–3 | Needs phases 2 and 4 and the locked beliefs |
+| 7 | **The verdict** | The clues are put together, and the scorecard is complete | 1–2 | |
+| 8 | **The site** | Live in the portfolio | 3–5 | |
 
-- **Without the voice,** phases 5, 6 and 9 still make a complete story.
-- **From phase 5 on, every phase ends with a rough version of its main picture.** That way we
+- **From phase 4 on, every phase ends with a rough version of its main picture.** That way we
   judge the storytelling as we go.
-- **We plan one phase, build it, then plan the next.**
+- **We plan one phase, build it, then plan the next.** [IDEAS.md](IDEAS.md) has more to pick from.
 
 ### Phase 2: what is left
 
 1. Label the 28 trial songs by hand, about 100 verses.
-2. Run the Colab notebook. It asks Gemma and then Qwen about all 429 songs.
+2. Run the Colab notebook, together with phase 4. It asks Gemma and then Qwen about all 429 songs.
 3. Check the songs that the labeling page lists. In simulations that took between 69 and 217 of
    the 277 songs that would be left, depending on how good the models are.
 
-### Phase 4: the voice pilot
+### Phase 4: what the songs are about
 
-**Shelved on 2026-12-29,** because nothing in this project may cost money. The details stay here in
-case that changes.
+These are ideas 1 to 5 from [IDEAS.md](IDEAS.md). The code is done, and tested with made-up answers.
+The Colab run brings the real ones.
 
-**Goal:** find out on 12 songs whether his voice can be measured well enough to carry a chapter,
-and get a first look at Slim next to Eminem.
-
-**Done when** each of the five tests has a verdict, and the first voice map is drawn: every line of
-the two *Guilty Conscience* songs is a dot, placed by how it sounds and colored by who is talking.
-
-**The 12 songs**
-
-| Songs | Why these |
+| Idea | How it works |
 |---|---|
-| [*The Real Slim Shady*][t1], [*The Way I Am*][t2], [*Rock Bottom*][t3], [*Lose Yourself*][t4], [*Not Afraid*][t5], [*Love the Way You Lie*][t6], [*The Monster*][t7] | An expert [wrote down every verse][mcflow]: 4,792 syllables, each with its place in the bar and how he said it |
-| [*Guilty Conscience*][t8] | Slim in 1999. The a cappella is on sale, so we know what his voice really sounded like |
-| [*Guilty Conscience 2*][t9] | [Slim and Eminem argue][gc2] in one recording, 25 years later |
-| [*3 a.m.*][t10] | The *Relapse* accent |
-| [*Rap God*][t11] | The speed test: [157 syllables in 16.45 seconds][rapgod] |
-| [*My Band*][t12] | Six voices from D12 |
+| **A plain sentence for every verse** | The songs are cut into 4,320 passages of about eight lines. For each one, Gemma and Qwen write a sentence, and give its theme, its mood, the people in it, and whether the story is true or made up |
+| **Topic modeling, four ways** | NMF on the words, UMAP and HDBSCAN on the lyrics, and the same on the sentences. The fourth way, a list of themes, waits for the locked beliefs |
+| **The map of his songs** | One page with a dot for each of 255 songs, drawn with UMAP or PCA. It starts out as simple as the first sketch. Everything else is an option, such as lighting up a theme, a mood or a person |
+| **Same song, different words** | Pairs that are close by meaning but not by shared words. The models say what they share, and a quiz with random pairs mixed in shows whether a fan agrees |
+| **Search by meaning too** | The lyric search also compares what you type with our sentences. It takes a model of 34 MB that runs in the browser, so the portfolio needs no server |
 
-**Five extras**
+**What is left**
 
-| Track | What it's for |
-|---|---|
-| *Guilty Conscience*, [a cappella][t13] and [instrumental][t14] | His real voice, and the beat it belongs on |
-| *Just Don't Give a Fuck*, [a cappella][t15] | Three and a half more minutes of his real voice |
-| *Rap God*, [instrumental][t16] | A loud modern beat to hide those voices in |
-| [*Rap Game*][t17] | The D12 voices again, on another recording |
+1. Run the Colab notebook, then `build` and `score`. The [README](../README.md) has the commands.
+2. **Checkpoint:** if the new vectors don't beat the marks below, we stop and rethink.
+3. Go over 100 verses by hand with `label`. That shows how often each model is right, and which
+   topics are closest to how a fan sorts the verses.
+4. Draw the `map`, take the `quiz`, and only then look at the `pairs`. To say what they share, the
+   models need a second, short Colab run.
+5. Once the beliefs are locked, draft the list of themes, edit it, and add the fourth way.
+6. Bring the map, the similar songs and the search by meaning to the portfolio.
 
-**Buying them.** All 17 cost $21.93 in the iTunes Store, which sells songs with [no copy
-protection][itunes]. Each link opens the right version: explicit, and about as long as the one our
-lyrics belong to. If the Music app hides the store, [turn it on in the settings][store]. Songs
-already owned on CD or as files work too. Streaming downloads don't: they are protected, and we
-won't break that.
+**The marks to beat**
 
-**How it works**
-
-| Step | Where | Tool |
+| Test | Shared words | An old model, BERT |
 |---|---|---|
-| Check the files, copy only the sound, and mix his real voice with beats | Mac | `python -m stan.voice prepare` |
-| Lift out the voice | Colab | [audio-separator][sep] with [Kimberley Jensen's model][kim], the best of 81 in its own list |
-| Find the beats | Colab | [Beat This!][beat] |
-| Take voiceprints | Colab | [ReDimNet2][redim], which has also learned from singing |
-| Time every sound | Mac | [Montreal Forced Aligner][mfa], with the word sounds from phase 3 |
-| Measure pitch and vowels | Mac | [SwiftF0][f0] and [Praat][praat] |
-| Run the tests | Mac | `python -m stan.voice score` |
+| Are songs with the same subject on Wikipedia closer than others? 0.5 is luck | 0.55 | 0.63 |
+| A right song among the first five, in [48 searches](../src/stan/ir/searches.toml) by what a song is about | 17 | 22, on top of the words |
 
-**The tests**
+**Why it works this way**
 
-| Test | Answer key | Pass mark | What it opens |
-|---|---|---|---|
-| Is the voice clean? | His real voice, which we hid in beats ourselves | Pitch within half a semitone in 90% of lines, and average vowels within 5% | The voice chapter. If this fails, there is none |
-| Is the timing right? | The transcriptions | 85% of syllables on the right sixteenth note | His flow, speed and breathing |
-| Can we hear him bend a word? | 44 vowels that the expert heard differently from the dictionary | In 70% of them, our vowel is closer to what he said | Accents, and rhymes that only work the way he says them |
-| Do we know who is rapping? | Five songs labeled by hand | 95% of lines, with the D12 voices learned on one song and tested on the other | Voice ID as a double check on who raps what |
-| Does Slim sound different? | *Guilty Conscience 2*, labeled by hand | None. It is a first look | A first answer to how the story ends |
+- **Describe first, then compare.** Slang, jokes and images hide what a verse is about. In quick
+  tests, topics made straight from the lyrics came out half mush.
+- **The models see the performers, but no title, album or year,** so they have to go by the words.
+- **A sentence that repeats more than five words in a row from the lyrics is thrown out,** and the
+  other model's takes its place. So our sentences can be published.
+- **We cluster five numbers per verse, never the flat picture,** and take the most typical of five
+  runs. HDBSCAN is set to look for small groups, as [its guide][leaf] suggests. With its usual
+  setting, 11 of 15 runs on stand-in sentences put 83% of the verses into one giant group.
+- **Nothing here looks at change over time.** Neither the topics nor the map mention an album or a
+  year, because the beliefs aren't locked yet.
+- **Searching adds up two scores,** one for words and one for meaning. With BERT, that found more
+  songs by subject and still put remembered lines first. Merging the two rankings, the usual way,
+  ruined the remembered lines:
 
-Each test opens its own part of phase 7, so one failure doesn't sink the rest. Only the first is a
-must. It also shows how well his mid-range and his pauses survive, which beliefs 29 and 30 need.
-*Rap God* may add a bonus: if the record and its instrumental line up exactly, taking one from the
-other leaves his real voice of 2013.
-
-**Where the pass marks come from**
-
-- **Timing:** on everyday speech, the aligner is [off by 14 ms on average][mfa26]. If it does as
-  well on rap, 96% of syllables land on the right note. If it only does as well as [a 2026 method
-  on sung English][sung], which places 75% of sounds within 50 ms, 77% do. Both figures come from a
-  simulation on the seven transcriptions, and 85% lies between them.
-- **Vowels:** a study [pulled apart two people talking at once][vowels]. In its two examples,
-  single vowels were off by 11–12 Hz, but averages by only 1–6 Hz. So we use averages.
-- **Bent words:** luck alone would reach 70% less than once in 100 tries.
-
-**The catch in *Guilty Conscience 2*:** Slim raps in [a slightly distorted voice][gc2]. A computer
-could tell the two apart by that effect alone, which would prove nothing. So we do three things:
-
-1. Compare what the effect can't fake: pitch, speed, vowels and rhythm.
-2. Put a similar effect on his real 1999 voice, to see what it changes.
-3. Ask the better question: who is closer to the Slim of 1999, the Slim of 2024 or the Eminem of
-   2024?
-
-**Rules**
-
-- **Beliefs first.** Until they are locked, we only look at how accurate the measurements are, and
-  never at how the songs differ. One to add before locking: "On *Guilty Conscience 2*, Slim is an
-  impression. He sounds more like the Eminem of 2024 than the Slim of 1999."
-- **Private.** Songs and lifted voices stay on this computer, in a private Drive folder and in the
-  Colab session. They are never in Git and never on the site.
-- **One model first.** Only if the first test fails do we try other ways to lift out the voice.
-- **As released.** We measure the voice on the record, with its effects and doubled takes.
-- **Shouting waits for phase 7,** because it takes a few dozen lines judged by ear. A [voice
-  quality model][vq] may help.
-
-**Order of work**
-
-1. Write the code, its tests with made-up sounds, and the voice step of the Colab notebook. That
-   step runs on the Mac first, with a short made-up clip.
-2. By hand: buy the tracks, lock the beliefs, and label five more songs: both *Guilty Conscience*
-   songs, *My Band*, *Love the Way You Lie* and *The Monster*, 70 stanzas in all. *Rap Game* is
-   already one of the 28 trial songs.
-3. Run `prepare`, drag its folder into Drive, and run the notebook. It skips the questions that are
-   already answered.
-4. Run `score`, look at the results in `02_voice_pilot.ipynb`, and decide which parts of phase 7
-   go ahead.
-
-New on the Mac: the aligner in its own Conda environment, about 350 MB to download, and SwiftF0 and
-Praat in `stan`. Trying out the notebook takes about 1.3 GB more, which is deleted afterwards.
+| Right song first / in the first five | By what it is about | By three to five of its words |
+|---|---|---|
+| Words | 21% / 35% | 83% / 93% |
+| BERT | 12% / 25% | 3% / 7% |
+| Both, scores added up | 25% / 46% | 79% / 90% |
+| Both, rankings merged | 27% / 48% | 17% / 39% |
 
 ### Phase 5: how he builds a verse
 
@@ -319,21 +258,13 @@ Praat in `stan`. Trying out the notebook takes about 1.3 GB more, which is delet
   himself, and how much of each song is hook.
 - *Main picture:* a verse you can see and play.
 
-### Phase 6: themes, people and personas
+### Phase 6: themes over time, people and personas
 
-Three kinds of topic model, compared where they agree:
+This builds on the descriptions and topics of phase 4.
 
-1. **An LLM-built codebook.** The main model drafts 20–30 themes from a sample, and we refine the
-   definitions. It then labels every verse, giving the line that supports each label and a
-   confidence score. The second model labels them too, which shows where two different models
-   disagree. We check accuracy against 100 verses labeled by hand.
-2. **BERTopic** on verse embeddings, using a small embedding model that fits in 8 GB. It shows
-   topics over time and can split them by album or by solo versus guest.
-3. **A classic baseline with tomotopy:** LDA, a variant that models year as a continuous variable
-   (GDMR), and one that tracks how a theme's words drift (DTM).
-
-On top of those:
-
+- **A list of themes:** if it isn't there yet, the models draft 20–30 themes from what they said
+  about each verse, and we edit them by hand. Then both models label every verse, giving the line
+  that supports each label. The verses labeled by hand show how accurate that is.
 - **Theme curves** with confidence intervals, set against the events in his life.
 - **Turning points** detected automatically, so the data proposes its own eras to compare with
   the critics' eras.
@@ -352,20 +283,13 @@ On top of those:
   These help us make sense of it all and give the site raw material.
 - *Main pictures:* the river of themes and the people timeline.
 
-### Phase 7: his voice across the career
+### Phase 7: the verdict
 
-Four songs per album would cost about $60 in the iTunes store, and the 11 studio albums sold there
-about $160. It covers the *Relapse* accents, the shouting on *Recovery*, the claim that ringing in
-his ears changed his voice, breathing, and beats and producers. Voice ID also double-checks who
-raps what. *Main picture:* the voice map.
+Can a model tell the three apart from words alone, from flow alone, and do those agree? Which year
+does it give the 2024 Slim verses? Which of his selves do listeners play most? Then the fan
+scorecard. *Main picture:* the line-up.
 
-### Phase 8: the verdict
-
-Can a model tell the three apart from words alone, from voice alone, from flow alone, and do those
-agree? Which year does it give the 2024 Slim verses? Which of his selves do listeners play most?
-Then the fan scorecard. *Main picture:* the line-up.
-
-### Phase 9: the site
+### Phase 8: the site
 
 One chapter per clue, in the GitHub Pages portfolio, where it replaces the StanLyric page. The
 music comes from official players, and the story is written by hand.
@@ -390,11 +314,13 @@ tables. One session can answer several jobs.
 
 | Model | Job | Download |
 |---|---|---|
-| [Gemma 4 31B](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct), Google | Main reader: sections, themes, summaries | 23 GB |
+| [Gemma 4 31B](https://huggingface.co/google/gemma-4-31B-it-qat-w4a16-ct), Google | Main reader: sections, descriptions, pairs | 23 GB |
 | [Qwen3.8 27B](https://huggingface.co/RedHatAI/Qwen3.8-27B-INT4), Alibaba | Second opinion on the same songs | 20 GB |
+| [Qwen3-Embedding 8B](https://huggingface.co/Qwen/Qwen3-Embedding-8B), Alibaba | Vectors of the lyrics and of our sentences | 15 GB |
+| [GIST-small](https://huggingface.co/avsolatorio/GIST-small-Embedding-v0) | Vectors for the search page, where the big one doesn't fit | 0.1 GB |
 
-Both are compressed versions, and both are free to use under the Apache 2.0 license.
-[`run_models.ipynb`](../notebooks/run_models.ipynb) asks one after the other.
+The first two are compressed versions. The licenses are free: MIT for GIST-small, and Apache 2.0 for
+the rest. [`run_models.ipynb`](../notebooks/run_models.ipynb) runs one after the other.
 
 - **Why Gemma leads:** it had the best score of any open model in LALA (October 2026), where
   experts graded answers about literature and language. It beat DeepSeek R1, which is more than 20
@@ -408,6 +334,9 @@ Both are compressed versions, and both are free to use under the Apache 2.0 lice
 - **That is what the 28 trial songs are for.** They are about 100 verses, some of them the most
   violent he has. The labels made by hand show how careful each model was. If neither was, we try
   a Mistral model that fits.
+- **Why Qwen3-Embedding 8B makes the vectors:** it has the best score of the open models that
+  [we compared](IDEAS.md#models). Of those small enough for a web page, GIST-small was best at
+  grouping texts and at judging how alike they are.
 - **Size limit:** a model has to fit in the 40 GB of an A100.
 - **Batch jobs only:** Colab's rules don't allow hosting web services, so the models run inside
   the notebook.
@@ -422,8 +351,11 @@ Both are compressed versions, and both are free to use under the Apache 2.0 lice
 - [ ] Rhymes against the same transcription, and rhyme density against DopeLearning
 - [ ] Vocabulary against The Pudding
 - [ ] Profanity against Werner
-- [ ] LLM labels against the hand-labeled verses
-- [ ] Topics stable across reruns
+- [ ] Descriptions: right in nine of ten verses checked by hand
+- [ ] Vectors: better than shared words and BERT at finding songs with the same subject
+- [ ] Topics: the same across reruns, and like the themes that a fan gives the verses
+- [ ] Pairs: ring true more often than random ones
+- [ ] Search by meaning: finds more than words alone, and remembered lines still come first
 - [ ] Confidence intervals on every trend
 
 ## 7. Left out on purpose
@@ -439,27 +371,27 @@ Settled:
 1. **Scope:** tiers 1–3. Leaks and unreleased songs are out.
 2. **Who raps what:** an LLM proposes it, and the doubtful songs are checked by hand.
 3. **LLM:** open-weight models on Google Colab, and no paid AI services.
-4. **Audio:** shelved on 2026-12-29. Nothing in this project may cost money.
+4. **Audio:** [shelved](VOICE.md) on 2026-12-29. Nothing in this project may cost money.
 5. **Website stack:** SvelteKit.
 6. **Archive:** everything in `archive/` stays local, with an ignore rule.
-7. **Portfolio page:** a lyric search for now. The Stan site replaces it in phase 9.
+7. **Portfolio page:** a lyric search for now. The Stan site replaces it in phase 8.
 8. **Fan beliefs:** start from a drafted list and edit it before seeing any results.
+9. **What comes next:** ideas 1 to 4, then 5, picked on 2026-12-29.
+10. **Vectors:** from Qwen3-Embedding 8B, on Colab.
+11. **The map stays simple.** Anything extra is an option.
 
 Still open:
 
-- Which [ideas](IDEAS.md) come next?
 - Is "Who is the real Slim Shady?" still the right thread, now that the voice is shelved?
 - Should the two Benzino disses, *Nail in the Coffin* and *The Sauce*, count as official?
-- The Genius token is free and can wait until phase 6. The Last.fm key isn't needed anymore, because
-  ListenBrainz has play counts without one.
+- The Genius token is free and can wait until phase 6.
 
 ## 9. The repo
 
 The old project is the commit before Stan's first one, tagged `stanlyric-final` on this computer.
-Its files are in `archive/`, which Git ignores. Three of its ideas are worth carrying over,
-rewritten small: checks for topic coherence and stability (`src/topic_modeling.py`), scoring of
-distinctive words (`src/community_interpretability.py`), and Leiden clustering
-(`src/embedding_communities.py`).
+Its files are in `archive/`, which Git ignores. Two of its ideas live on in `stan.meaning`,
+rewritten small: checks for topic coherence and stability, and scoring of distinctive words. A
+third may follow: Leiden clustering (`src/embedding_communities.py`).
 
 Still to do:
 
@@ -468,11 +400,11 @@ Still to do:
 
 ```text
 stan/
-|-- src/stan/     # sources, corpus, sections and ir, the lyric search; the rest to come
+|-- src/stan/     # sources, corpus, sections (who raps what), meaning, and ir (the lyric search)
 |-- notebooks/    # 01_corpus_audit, and run_models for Colab
-|-- labels/       # labels made by hand: line numbers and names, no lyrics
+|-- labels/       # labels made by hand: line numbers, names and themes, no lyrics
 |-- site/         # SvelteKit app, to come
-|-- docs/         # PLAN.md, fan_priors.md, data_card.md; codebook.md to come
+|-- docs/         # PLAN.md, IDEAS.md, VOICE.md, fan_priors.md, data_card.md
 |-- tests/
 |-- data/         # local only
 `-- archive/      # local only: old StanLyric files
@@ -488,6 +420,8 @@ which only matters if we ever use it.
 - [MCFlow, a corpus of rap transcriptions][mcflow]
 - [Zhong et al. (2024), Explaining Datasets in Words](https://arxiv.org/abs/2409.08466)
 - [Comparison of LLM topic models (2025)](https://arxiv.org/abs/2502.14748)
+- [Morris et al. (2023), text embeddings reveal almost as much as text][inversion]
+- [UMAP's guide to clustering](https://umap-learn.readthedocs.io/en/latest/clustering.html)
 - [BERTopic: topics over time](https://maartengr.github.io/BERTopic/getting_started/topicsovertime/topicsovertime.html)
 - [The Pudding: vocabulary in hip hop](https://pudding.cool/projects/vocabulary/)
 - [Guinness: largest vocabulary](https://www.guinnessworldrecords.com/world-records/405827-largest-vocabulary-for-a-recording-artist)
@@ -506,42 +440,7 @@ which only matters if we ever use it.
 - [LALA, a literary and linguistic analysis benchmark (2026)](https://arxiv.org/abs/2610.34080)
 - [UGI leaderboard: refusals and pop-culture knowledge](https://huggingface.co/spaces/DontPlanToEnd/UGI-Leaderboard)
 - [Google Colab FAQ](https://research.google.com/colaboratory/faq.html)
-- [McAuliffe et al. (2026), Montreal Forced Aligner and the state of alignment][mfa26]
-- [Vocal Music under Phoneme-Conditional Analysis (2026)][sung]
-- [Stanley, Johnson and Brown (2025), speech separation and vowel formants][vowels]
 
-[swift]: https://www.eurekalert.org/news-releases/1098931
-[tupac]: https://www.rug.nl/news/2021/08/how-changing-his-accent-helped-rapper-2pac-to-forge-a-credible-west-coast-identity?lang=en
 [mcflow]: https://github.com/Computational-Cognitive-Musicology-Lab/MCFlow
-[gc2]: https://en.wikipedia.org/wiki/Guilty_Conscience_2
-[sep]: https://github.com/nomadkaraoke/python-audio-separator
-[mfa]: https://github.com/MontrealCorpusTools/Montreal-Forced-Aligner
-[beat]: https://github.com/CPJKU/beat_this
-[f0]: https://github.com/lars76/swift-f0
-[redim]: https://github.com/PalabraAI/redimnet2
-[kim]: https://huggingface.co/KimberleyJSN/melbandroformer
-[praat]: https://github.com/YannickJadoul/Parselmouth
-[mfa26]: https://arxiv.org/abs/2606.18466
-[sung]: https://arxiv.org/abs/2608.30823
-[vowels]: https://doi.org/10.1515/lingvan-2024-0152
-[rapgod]: https://en.wikipedia.org/wiki/Rap_God
-[store]: https://support.apple.com/guide/music/mus3e2346c2/mac
-[vq]: https://huggingface.co/tiantiaf/wavlm-large-voice-quality
-[itunes]: https://support.apple.com/guide/music/aside/glosf8b7af70/1.6/mac/26
-[t1]: https://music.apple.com/us/album/1440866782?i=1440866926
-[t2]: https://music.apple.com/us/album/1440866782?i=1440866925
-[t3]: https://music.apple.com/us/album/1440871441?i=1440871842
-[t4]: https://music.apple.com/us/album/1649858043?i=1649858049
-[t5]: https://music.apple.com/us/album/1440734121?i=1440734130
-[t6]: https://music.apple.com/us/album/1440734121?i=1440734138
-[t7]: https://music.apple.com/us/album/1440819356?i=1440820363
-[t8]: https://music.apple.com/us/album/1440871441?i=1440871785
-[t9]: https://music.apple.com/us/album/1755022177?i=1755022508
-[t10]: https://music.apple.com/us/album/1440558626?i=1440558628
-[t11]: https://music.apple.com/us/album/1440819356?i=1440820081
-[t12]: https://music.apple.com/us/album/1440724174?i=1440724391
-[t13]: https://music.apple.com/us/album/1453196979?i=1453197254
-[t14]: https://music.apple.com/us/album/1453196979?i=1453197253
-[t15]: https://music.apple.com/us/album/1453196979?i=1453197256
-[t16]: https://music.apple.com/us/album/1711706285?i=1711706957
-[t17]: https://music.apple.com/us/album/1649858043?i=1649858319
+[inversion]: https://arxiv.org/abs/2310.06816
+[leaf]: https://hdbscan.readthedocs.io/en/latest/parameter_selection.html#leaf-clustering

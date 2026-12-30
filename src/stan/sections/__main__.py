@@ -13,7 +13,7 @@ from itertools import chain
 from stan.jobs import save_job
 from stan.paths import PROCESSED, ROOT
 from stan.sections.build import build_sections
-from stan.sections.label import serve, songs_to_check, trial_songs
+from stan.sections.label import label, songs_to_check, trial_songs
 from stan.sections.questions import TRIAL, ask
 from stan.sections.score import print_scores
 from stan.sections.sheets import keep_text, load_sheets
@@ -36,11 +36,11 @@ def main():
         path = save_job("sections", [ask(sheet, id in trial) for id, sheet in sheets.items()])
         print(f"{path.relative_to(ROOT)}: {len(sheets)} questions, {len(trial)} in the trial")
     elif step == "label":
-        serve(trial_songs, sheets)
+        label(trial_songs, sheets)
     elif step == "score":
         print_scores(sheets)
     elif step == "check":
-        serve(songs_to_check, sheets)
+        label(songs_to_check, sheets)
     elif step == "build":
         sections = build_sections(sheets)
         sections.to_parquet(PROCESSED / "sections.parquet", index=False)

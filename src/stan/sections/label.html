@@ -229,7 +229,7 @@
       let types, songs, song;
 
       async function load() {
-        ({ types, songs } = await (await fetch("songs")).json());
+        ({ types, songs } = await (await fetch("data")).json());
         if (songs.length) open(songs.find(unfinished) ?? songs[0]);
         if (!songs.some(unfinished)) {
           $("message").textContent = "All songs are done. You can close this page.";

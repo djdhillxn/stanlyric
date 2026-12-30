@@ -6,10 +6,12 @@ import re
 import pandas as pd
 import pytest
 
+from stan.jobs import MODELS
 from stan.paths import ROOT
 from stan.sections import build, label, sheets, splits
 from stan.sections.questions import answer_form, describe
 from stan.sections.score import compare
+from stan.vectors import BEST, SMALL
 
 
 def make_sheet(id="test/song", performers=("Eminem", "Proof"), stanzas=("abc", "xy", "def", "xy")):
@@ -153,7 +155,7 @@ def test_trial_songs_start_with_repeated_stanzas_as_hooks(monkeypatch):
 def test_the_notebook_asks_the_models_we_rank():
     cells = json.loads((ROOT / "notebooks" / "run_models.ipynb").read_text())["cells"]
     code = "".join(line for cell in cells for line in cell["source"])
-    assert re.findall(r'^    "(.+)": \[$', code, re.M) == splits.MODELS
+    assert re.findall(r'^    "(.+)": \[$', code, re.M) == [*MODELS, BEST, SMALL]
 
 
 def test_songs_to_check_start_with_the_least_certain(monkeypatch):

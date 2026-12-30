@@ -1,0 +1,75 @@
+# Searches by what a song is about, with the songs that count as right, to test the search by
+# meaning. Both were written down before any result was seen. The first 16 are from the quick
+# test in docs/IDEAS.md.
+
+"a son who is furious at his mother" = ["Cleanin' Out My Closet", "My Mom"]
+"a father telling his little girl that everything will be all right" = [
+    "Mockingbird",
+    "Hailie's Song",
+    "When I'm Gone",
+]
+"a murder suspect running from the police" = ["Framed", "Backstabber"]
+"mourning a best friend who died" = ["You're Never Over"]
+"too poor to pay the bills" = ["Rock Bottom"]
+"a boy who gets beaten up by a bully at school" = ["Brain Damage"]
+"nobody can rap as well as I can" = ["Rap God", "Greatest"]
+"fans and reporters will not leave me alone" = ["The Way I Am"]
+"depressed and addicted to pills" = ["Going Through Changes", "Déjà vu"]
+"angry about the president and the war" = ["Mosh", "Square Dance", "We as Americans"]
+"you only get one chance to make it" = ["Lose Yourself"]
+"a man who shoots into a crowd at a concert" = ["Darkness"]
+"a teacher warning children about drugs" = ["The Kids"]
+"a fan who wants revenge for his brother" = ["Bad Guy"]
+"a serial killer at night" = ["3 a.m.", "Music Box"]
+"never give up, get back up and fight" = [
+    "Survival",
+    "Phenomenal",
+    "Believe",
+    "Soldier",
+    "Rabbit Run",
+]
+
+"a fan who writes letters to his idol and gets no answer" = ["Stan"]
+"a couple who keep hurting each other but cannot let go" = [
+    "Love the Way You Lie",
+    "Love the Way You Lie (Part II)",
+    "Tragic Endings",
+]
+"a good voice and a bad voice fight over what someone should do" = ["Guilty Conscience"]
+"a father takes his little girl to get rid of her mother's body" = [
+    "'97 Bonnie & Clyde",
+    "Just the Two of Us",
+]
+"saying sorry to his mother after years of fighting" = ["Headlights"]
+"he cheated, and she ended the pregnancy" = ["River"]
+"waking up in the hospital after an overdose" = ["Arose"]
+"letters to his daughter as she grows up" = ["Castle"]
+"the police treat Black people worse than white people" = ["Untouchable"]
+"being white helped him sell more records" = ["White America"]
+"a girl eats too many mushrooms at a party" = ["My Fault"]
+"a man screams at his wife and then kills her" = ["Kim"]
+"a feud between rappers that goes too far and gets people killed" = ["Like Toy Soldiers"]
+"getting sober and telling others they are not alone" = ["Not Afraid"]
+"a mentor who believed in him when nobody else did" = ["I Need a Doctor"]
+"fighting back against a stepfather who beat him" = ["Stepdad"]
+"proud of coming from Detroit" = ["Detroit vs. Everybody", "Welcome 2 Detroit"]
+"tearing down a younger rapper who insulted him" = ["Killshot", "Not Alike"]
+"everyone tries to look and talk like him" = ["The Real Slim Shady"]
+"afraid that his new songs are not good enough" = ["Walk on Water"]
+"a band that is jealous of its famous member" = ["My Band"]
+"old friends who grew apart" = ["Stepping Stone", "How Come"]
+"a white kid growing up in a Black neighborhood" = ["Yellow Brick Road"]
+"what he would do with a million dollars" = ["If I Had"]
+"what if he had never made it as a rapper" = ["Airplanes, Part II"]
+"an argument with his own alter ego" = ["Guilty Conscience 2"]
+"a message to his daughter for after he is gone" = ["Temporary"]
+"missing his children growing up because of drugs" = ["Somebody Save Me"]
+"he hates his ex so much that it makes him sick" = ["Puke"]
+"love and hate for the same woman" = ["Crazy in Love", "Love You More"]
+"hitting back at critics who hated his last album" = [
+    "The Ringer",
+    "Kamikaze",
+    "Fall",
+    "Chloraseptic (remix)",
+]
+"feeling like an outsider, and being proud of yourself anyway" = ["Beautiful"]

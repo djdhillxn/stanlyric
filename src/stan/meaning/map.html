@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A map of Eminem's songs</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --back: #ffffff;
+        --text: #191919;
+        --soft: #666666;
+        --edge: #d6d6d6;
+        --dot: #8c8c8c;
+        --meaning: #257de0;
+        --words: #f47230;
+        --lit: #00b894;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --back: #191919;
+          --text: #efefef;
+          --soft: #9c9c9c;
+          --edge: #444444;
+          --dot: #808080;
+          --meaning: #338ced;
+          --words: #e76624;
+          --lit: #00a888;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --back: #191919;
+        --text: #efefef;
+        --soft: #9c9c9c;
+        --edge: #444444;
+        --dot: #808080;
+        --meaning: #338ced;
+        --words: #e76624;
+        --lit: #00a888;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 1rem;
+        background: var(--back);
+        color: var(--text);
+        font: 0.9rem/1.5 system-ui, sans-serif;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+      }
+      button,
+      select {
+        border: 1px solid var(--edge);
+        border-radius: 0.4rem;
+        padding: 0.3rem 0.7rem;
+        background: var(--back);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      select {
+        max-width: 14rem;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--soft);
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--text);
+        background: var(--text);
+        color: var(--back);
+      }
+      :focus-visible {
+        outline: 2px solid var(--meaning);
+        outline-offset: 2px;
+      }
+      label,
+      summary {
+        color: var(--soft);
+        cursor: pointer;
+      }
+      details .row {
+        padding-top: 0.5rem;
+      }
+      .key {
+        margin-top: 0.75rem;
+        color: var(--soft);
+        font-size: 0.8rem;
+      }
+      .key span {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .key svg {
+        width: 1rem;
+        height: 1rem;
+      }
+      #map {
+        display: block;
+        width: 100%;
+        font-size: 13px;
+      }
+      #map text {
+        fill: var(--text);
+        stroke: var(--back);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+        paint-order: stroke;
+      }
+      #map .area {
+        fill: var(--soft);
+        font-size: 12px;
+      }
+      #map .title {
+        font-weight: 600;
+      }
+      #map .rank {
+        font-size: 11px;
+        font-weight: 600;
+        stroke: none;
+        text-anchor: middle;
+        dominant-baseline: central;
+      }
+      .song {
+        cursor: pointer;
+      }
+      .moving .song {
+        transition: transform 0.6s;
+      }
+      .song circle {
+        fill: var(--dot);
+        opacity: 0.7;
+      }
+      .song circle:last-child {
+        fill: transparent;
+      }
+      .song:hover circle {
+        opacity: 1;
+      }
+      .song.dim circle {
+        opacity: 0.35;
+      }
+      .song.lit circle:first-child {
+        fill: var(--lit);
+        opacity: 0.85;
+      }
+      .meaning {
+        fill: var(--back);
+        stroke: var(--meaning);
+        stroke-width: 2px;
+      }
+      .words {
+        fill: var(--back);
+        stroke: var(--words);
+        stroke-width: 2px;
+      }
+      line.words {
+        stroke-dasharray: 2 4;
+      }
+      .chosen {
+        fill: var(--text);
+      }
+      #sentence {
+        margin: 0.5rem 0 0;
+      }
+      .lists {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 1rem;
+        margin-top: 0.75rem;
+      }
+      h2 {
+        margin: 0;
+        color: var(--soft);
+        font-size: inherit;
+        font-weight: normal;
+      }
+      ol {
+        margin: 0;
+        padding-left: 1.4rem;
+      }
+      li button {
+        border: 0;
+        padding: 0.1rem 0.2rem;
+        background: none;
+        text-align: left;
+      }
+      li button:hover {
+        text-decoration: underline;
+      }
+      footer {
+        margin-top: 1rem;
+        color: var(--soft);
+        font-size: 0.8rem;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .moving .song {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <label>Song <select id="song"></select></label>
+      <div class="row" id="views">
+        <button value="umap">UMAP</button>
+        <button value="pca">PCA</button>
+      </div>
+      <details>
+        <summary>Options</summary>
+        <div class="row">
+          <label><input type="checkbox" id="areas" /> Names of areas</label>
+          <label><input type="checkbox" id="words" /> Shared words</label>
+          <label><input type="checkbox" id="about" /> What the song is about</label>
+          <label>Light up <select id="light"></select></label>
+        </div>
+      </details>
+    </div>
+    <div class="row key">
+      <span>
+        <svg viewBox="0 0 16 16"><circle class="meaning" cx="8" cy="8" r="6.5" /></svg>
+        Closest by meaning
+      </span>
+      <span data-for="words">
+        <svg viewBox="0 0 16 16"><rect class="words" x="2" y="2" width="12" height="12" rx="2" /></svg>
+        Closest by shared words
+      </span>
+      <span data-for="light">
+        <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" style="fill: var(--lit)" /></svg>
+        <span id="lit"></span>
+      </span>
+    </div>
+    <svg id="map" role="img"></svg>
+    <p id="sentence" data-for="about"></p>
+    <div class="lists" aria-live="polite">
+      <section>
+        <h2>Closest by meaning</h2>
+        <ol id="by-meaning"></ol>
+      </section>
+      <section data-for="words">
+        <h2>Closest by shared words</h2>
+        <ol id="by-words"></ol>
+      </section>
+    </div>
+    <footer>
+      Each dot is a song, and songs about similar things lie close together. A flat picture can't get
+      every distance right, so where the lists and the map disagree, trust the lists.
+    </footer>
+    <script type="application/json" id="data">
+      __DATA__
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const { songs, areas, lights } = JSON.parse($("data").textContent);
+      const map = $("map");
+
+      // What the page shows at first. The address keeps every choice that differs from this, as in
+      // map.html#view=pca&areas=no, so a link or another page can show the map in any way.
+      const usual = { song: "Stan", view: "umap", areas: "yes", words: "yes", about: "no", light: "" };
+      let state;
+      let size;
+
+      function readAddress() {
+        state = { ...usual, ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
+        draw();
+      }
+
+      function change(name, value) {
+        state[name] = value;
+        const chosen = Object.entries(state).filter(([key, value]) => value !== usual[key]);
+        history.replaceState(null, "", `#${new URLSearchParams(chosen)}`);
+        draw();
+      }
+
+      function add(parent, tag, props = {}, text = "") {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [key, value] of Object.entries(props)) node.setAttribute(key, value);
+        node.textContent = text;
+        parent.append(node);
+        return node;
+      }
+
+      const [areaLayer, lineLayer, dotLayer, markLayer] = [0, 1, 2, 3].map(() => add(map, "g"));
+      markLayer.setAttribute("pointer-events", "none");
+      const dots = songs.map((song, i) => {
+        const dot = add(dotLayer, "g", { class: "song" });
+        add(dot, "circle", { r: 4 });
+        add(dot, "circle", { r: 12 });
+        dot.onclick = () => change("song", song.title);
+        dot.onmouseenter = () => hint(i);
+        dot.onmouseleave = () => hint();
+        return dot;
+      });
+
+      function toPixels([x, y]) {
+        const margin = 24;
+        return [
+          margin + (x / 100) * (size.width - 2 * margin),
+          margin + (y / 100) * (size.height - 2 * margin),
+        ];
+      }
+
+      function draw() {
+        const width = map.clientWidth;
+        size = { width, height: Math.round(width < 500 ? width * 1.1 : width * 0.68) };
+        map.setAttribute("viewBox", `0 0 ${size.width} ${size.height}`);
+        const current = Math.max(
+          songs.findIndex((song) => song.title === state.song),
+          0,
+        );
+        const [kind, name] = state.light.split(": ");
+        const shares = lights[kind]?.[name];
+        for (const [i, dot] of dots.entries()) {
+          const [x, y] = toPixels(songs[i][state.view]);
+          dot.style.transform = `translate(${x}px, ${y}px)`;
+          const lit = shares?.[i] > 0;
+          dot.setAttribute("class", `song ${shares ? (lit ? "lit" : "dim") : ""}`);
+          const small = width < 500 ? 3 : 4;
+          dot.firstChild.setAttribute("r", lit ? small + 0.5 * Math.sqrt(shares[i]) : small);
+        }
+        taken = [];
+        drawNeighbors(current);
+        drawAreas();
+        writeTitle(current);
+        drawControls(current);
+      }
+
+      let taken; // what a label should not cover, each as [left, top, right, bottom]
+
+      // Write the name of each area near the middle of its songs, unless there is no room for it.
+      function drawAreas() {
+        areaLayer.replaceChildren();
+        const around = songs.map((song) => box(...toPixels(song[state.view]), 5));
+        const steps = [-3, -2, -1, 0, 1, 2, 3];
+        const offsets = steps.flatMap((x) => steps.map((y) => [14 * x, 10 * y]));
+        offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+        for (const area of state.areas === "yes" ? areas[state.view] : []) {
+          const [x, y] = toPixels([area.x, area.y]);
+          const text = add(areaLayer, "text", { class: "area" }, area.name);
+          const spots = offsets.map(([dx, dy]) => [x + dx, y + dy, "middle"]);
+          settle(text, spots, around);
+          if (covers(text, taken)) text.remove();
+          else taken.push(edges(text));
+        }
+      }
+
+      function drawNeighbors(current) {
+        lineLayer.replaceChildren();
+        markLayer.replaceChildren();
+        const [x, y] = toPixels(songs[current][state.view]);
+        const marks = ["words", "meaning"]
+          .filter((kind) => kind === "meaning" || state.words === "yes")
+          .flatMap((kind) =>
+            songs[current][kind].map((i, n) => {
+              const [x, y] = toPixels(songs[i][state.view]);
+              return { kind, rank: n + 1, x, y };
+            }),
+          );
+        spread(marks, { x, y });
+        for (const mark of marks) {
+          const { kind, rank, x: x2, y: y2 } = mark;
+          add(lineLayer, "line", { class: kind, x1: x, y1: y, x2, y2 });
+          if (kind === "meaning") add(markLayer, "circle", { class: kind, cx: x2, cy: y2, r: 9 });
+          else {
+            const box = { x: x2 - 8.5, y: y2 - 8.5, width: 17, height: 17, rx: 3 };
+            add(markLayer, "rect", { class: kind, ...box });
+          }
+          add(markLayer, "text", { class: "rank", x: x2, y: y2 + 0.5 }, rank);
+          taken.push(box(x2, y2, 10));
+        }
+        add(markLayer, "circle", { class: "chosen", cx: x, cy: y, r: 7 });
+      }
+
+      // Push the marks apart until each can be read.
+      function spread(marks, center) {
+        const push = (a, b, least, both) => {
+          const dx = b.x - a.x || 0.1;
+          const dy = b.y - a.y || 0.1;
+          const far = Math.hypot(dx, dy);
+          if (far >= least) return;
+          const step = (least - far) / far / (both ? 2 : 1);
+          b.x += dx * step;
+          b.y += dy * step;
+          if (both) {
+            a.x -= dx * step;
+            a.y -= dy * step;
+          }
+        };
+        for (let round = 0; round < 60; round++) {
+          marks.forEach((a, i) => {
+            for (const b of marks.slice(i + 1)) push(a, b, 21, true);
+            push(center, a, 20, false);
+          });
+        }
+      }
+
+      // Write a song's title next to its dot, where it covers the least.
+      function writeTitle(i) {
+        const [x, y] = toPixels(songs[i][state.view]);
+        const text = add(markLayer, "text", { class: "title" }, songs[i].title);
+        const spots = [0, 18, 36].flatMap((far) => [
+          [x + 13 + far, y + 4, "start"],
+          [x - 13 - far, y + 4, "end"],
+          [x, y - 20 - far, "middle"],
+          [x, y + 30 + far, "middle"],
+          [x + 13, y - 20 - far, "start"],
+          [x - 13, y - 20 - far, "end"],
+          [x + 13, y + 30 + far, "start"],
+          [x - 13, y + 30 + far, "end"],
+        ]);
+        settle(text, spots);
+        return text;
+      }
+
+      // Put a text on the first of these spots where it stays on the map and covers the least: above
+      // all nothing that is taken, and then as few dots as it can.
+      function settle(text, spots, dots = []) {
+        const put = ([x, y, anchor]) => {
+          text.setAttribute("x", x);
+          text.setAttribute("y", y);
+          text.setAttribute("text-anchor", anchor);
+        };
+        let best = Infinity;
+        let choice;
+        for (const spot of spots) {
+          put(spot);
+          const [left, top, right, bottom] = edges(text);
+          const outside = left < 0 || right > size.width || top < 0 || bottom > size.height;
+          const cost = 1e6 * outside + 1e3 * covers(text, taken) + covers(text, dots);
+          if (cost < best) [best, choice] = [cost, spot];
+        }
+        put(choice);
+      }
+
+      // How many of these boxes a text covers.
+      function covers(text, boxes) {
+        const [left, top, right, bottom] = edges(text);
+        return boxes.filter(
+          (box) => box[0] < right && box[2] > left && box[1] < bottom && box[3] > top,
+        ).length;
+      }
+
+      function edges(text) {
+        const { x, y, width, height } = text.getBBox();
+        return [x, y, x + width, y + height];
+      }
+
+      function box(x, y, half) {
+        return [x - half, y - half, x + half, y + half];
+      }
+
+      let hinted;
+
+      function hint(i) {
+        hinted?.remove();
+        hinted = i === undefined ? undefined : writeTitle(i);
+      }
+
+      function drawControls(current) {
+        const song = songs[current];
+        $("song").value = current;
+        for (const button of $("views").children) {
+          button.setAttribute("aria-pressed", button.value === state.view);
+        }
+        for (const name of ["areas", "words", "about"]) $(name).checked = state[name] === "yes";
+        $("light").value = state.light;
+        $("lit").textContent = `${state.light}. The bigger the dot, the more of the song`;
+        for (const node of document.querySelectorAll("[data-for]")) {
+          node.hidden = [usual.light, "no"].includes(state[node.dataset.for]);
+        }
+        $("sentence").textContent = song.about;
+        for (const kind of ["meaning", "words"]) {
+          $(`by-${kind}`).replaceChildren(
+            ...song[kind].map((i) => {
+              const item = document.createElement("li");
+              const button = document.createElement("button");
+              button.textContent = songs[i].title;
+              button.onclick = () => change("song", songs[i].title);
+              item.append(button);
+              return item;
+            }),
+          );
+        }
+        const near = song.meaning.map((i) => songs[i].title).join(", ");
+        map.setAttribute(
+          "aria-label",
+          `A map of ${songs.length} songs. The closest to ${song.title} are ${near}.`,
+        );
+      }
+
+      songs.forEach((song, i) => $("song").add(new Option(song.title, i)));
+      $("light").add(new Option("Nothing", ""));
+      for (const [kind, names] of Object.entries(lights)) {
+        const group = document.createElement("optgroup");
+        group.label = kind;
+        group.append(...Object.keys(names).map((name) => new Option(name, `${kind}: ${name}`)));
+        $("light").append(group);
+      }
+      $("song").onchange = (event) => change("song", songs[event.target.value].title);
+      $("light").onchange = (event) => change("light", event.target.value);
+      for (const button of $("views").children) button.onclick = () => change("view", button.value);
+      for (const name of ["areas", "words", "about"]) {
+        $(name).onchange = (event) => change(name, event.target.checked ? "yes" : "no");
+      }
+      addEventListener("hashchange", readAddress);
+      addEventListener("resize", draw);
+      readAddress();
+      map.classList.add("moving"); // only now, so that the dots don't fly in at the start
+    </script>
+  </body>
+</html>

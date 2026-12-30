@@ -6,63 +6,13 @@ from itertools import pairwise
 
 import pandas as pd
 import pytest
+from made_up import make_corpus
 
 from stan.ir.__main__ import save_files
 from stan.ir.index import build_index, check_index, find_blocks, split_words
 from stan.ir.insights import build_insights
 from stan.ir.search import Search
 from stan.ir.spelling import learn_spellings, tokens
-
-USUAL = {"'Cause": "because", "Runnin'": "running", "a**": "ass", "99": "ninety nine"}
-
-
-def make_corpus(texts, facts=None):
-    """Tables like the ones in data/processed, from the lines of each song. They are all made up."""
-    songs = pd.DataFrame(
-        {
-            "song_id": id,
-            "title": f"Song {id}",
-            "artist": "Eminem",
-            "guests": [],
-            "album": "Album",
-            "track": 1,
-            "year": 2000,
-            "tier": 1,
-            "is_skit": False,
-            "seconds": 200,
-            "producers": [],
-            "links": [],
-            "recording_id": "123",
-        }
-        | (facts or {}).get(id, {})
-        for id in texts
-    )
-    lines = pd.DataFrame(
-        {
-            "song_id": id,
-            "line": n,
-            "stanza": 1,
-            "start": 10.0 * n,
-            "repeated": text in texts[id][: n - 1],
-            "text": text,
-        }
-        for id in texts
-        for n, text in enumerate(texts[id], 1)
-    )
-    words = pd.DataFrame(
-        {
-            "song_id": line.song_id,
-            "line": line.line,
-            "word": n,
-            "text": word,
-            "spelling": USUAL.get(word, word.lower()),
-            "guessed": False,
-            "ad_lib": False,
-        }
-        for line in lines.itertuples()
-        for n, word in enumerate(line.text.split(), 1)
-    )
-    return songs.astype({"track": "Int64", "seconds": "Int64"}), lines, words
 
 
 def titles(index, query, scope="songs"):
@@ -221,7 +171,8 @@ def test_the_files_for_the_page_are_plain_json(letters, tmp_path):
     songs.loc[0, ["track", "seconds"]] = pd.NA
     skit, line, word = make_corpus({"skit": ["hello there"]}, {"skit": {"is_skit": True}})
     tables = [pd.concat(both) for both in ((songs, skit), (lines, line), (words, word))]
-    save_files(*tables, tmp_path)
+    save_files(*tables, None, tmp_path)
     index = json.loads((tmp_path / "stan_web_index.json").read_text())
     assert index["docs"][0]["track"] is None and index["docs"][1]["seconds"] == 200
     assert json.loads((tmp_path / "stan_ir_insights.json").read_text())["idf_shift"]
+    assert not (tmp_path / "stan_web_meaning.json").exists()

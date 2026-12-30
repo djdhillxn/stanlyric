@@ -3,7 +3,7 @@
 A data-driven story of Eminem's lyrics from 1996 to 2026: what he raps about, how he raps
 it, and who he raps with, and whether the data agrees with what his fans believe.
 
-- [Project plan](docs/PLAN.md)
+- [Project plan](docs/PLAN.md), and [ideas for later](docs/IDEAS.md)
 - [Fan beliefs, written before any results](docs/fan_priors.md)
 - [Data card: what is in the corpus and how far to trust it](docs/data_card.md)
 
@@ -37,50 +37,113 @@ about half a minute. Add `--refresh` after a new release to fetch everything aga
 
 Lyrics are copyrighted, so they are not in this repository. `data/` is ignored by Git.
 
-## Work out who raps what
+## Ask the open models
 
-Open models on Google Colab split each song into verses, hooks and other sections, and say who
-performs them. Songs labeled by hand show how far to trust the models, and so how many more need
-checking. No API key is needed.
+Two questions need someone who can read: who performs which part of a song, and what is it about?
+Open models answer both on Google Colab, in one run. No API key is needed.
 
-1. Write the questions for the models:
+1. Write the questions to `data/jobs`:
 
    ```bash
    python -m stan.sections ask
    ```
 
+   ```bash
+   python -m stan.meaning ask
+   ```
+
+   ```bash
+   python -m stan.ir ask
+   ```
+
 2. Open [`run_models.ipynb`](notebooks/run_models.ipynb) in
    [Colab](https://colab.research.google.com) with **File > Upload notebook** and follow its
-   steps. It asks both models and saves their answers to the `stan` folder in your Google Drive.
-   Copy those files to `data/answers`.
+   steps. When it asks for files, give it everything in `data/jobs`.
 
-3. Split the 28 trial songs by hand. This opens a page in your browser:
+3. Copy everything from the `stan` folder in your Google Drive to `data/answers`. Keep it private:
+   some of it could be turned back into lyrics.
+
+## Work out who raps what
+
+The models split each song into verses, hooks and other sections, and say who performs them. Songs
+labeled by hand show how far to trust the models, and so how many more need checking.
+
+1. Split the 28 trial songs by hand. This opens a page in your browser. It doesn't need the models'
+   answers, so you can start any time:
 
    ```bash
    python -m stan.sections label
    ```
 
-4. See how well each model did:
+2. See how well each model did:
 
    ```bash
    python -m stan.sections score
    ```
 
-5. Check the songs most likely to be wrong. This opens the same page, and it is done when 98% of
+3. Check the songs most likely to be wrong. This opens the same page, and it is done when 98% of
    lines should name the right performers:
 
    ```bash
    python -m stan.sections check
    ```
 
-6. Save the result as `data/processed/sections.parquet`:
+4. Save the result as `data/processed/sections.parquet`. This works before the checking is done too,
+   and the next part needs it to find his verses in songs with guests:
 
    ```bash
    python -m stan.sections build
    ```
 
-The labels are saved in `labels/sections.csv`. They hold line numbers and names but no lyrics,
-so they belong in Git.
+## Find out what the songs are about
+
+The models describe every song in plain sentences, one for each passage of about eight lines. From
+those come the topics, a map of his songs, and pairs that say the same thing in different words.
+
+1. Put it all together, and sort his passages into topics in three ways:
+
+   ```bash
+   python -m stan.meaning build
+   ```
+
+2. See how good the descriptions, the vectors and the topics are. The [plan](docs/PLAN.md) has the
+   marks to beat:
+
+   ```bash
+   python -m stan.meaning score
+   ```
+
+3. Go over 100 passages by hand. This opens a page in your browser. First you say what a passage is
+   about, then you mark what the models got wrong. After that, `score` shows how often they are
+   right:
+
+   ```bash
+   python -m stan.meaning label
+   ```
+
+4. Draw the map. It is a single file, `data/export/map.html`, that opens in any browser:
+
+   ```bash
+   python -m stan.meaning map
+   ```
+
+5. Say which pairs of songs belong together. Half of them are random. Do this before the next step,
+   which gives away the ones that aren't:
+
+   ```bash
+   python -m stan.meaning quiz
+   ```
+
+6. List the pairs, and ask the models what the two songs share. The questions are in
+   `data/jobs/pairs.jsonl`. Run the notebook again with that file, copy the `stan` folder over once
+   more, and repeat this step:
+
+   ```bash
+   python -m stan.meaning pairs
+   ```
+
+Everything you say by hand is saved in `labels/`. Those files hold line numbers, names, themes and
+the models' sentences, but no lyrics, so they belong in Git.
 
 ## Search the lyrics
 
@@ -90,20 +153,23 @@ Find a song from a few words that you remember:
 python -m stan.ir search "mom's spaghetti"
 ```
 
-See how often the search finds the right song:
+See how often the search finds the right song, from its words alone and with what the songs are
+about:
 
 ```bash
 python -m stan.ir evaluate
 ```
 
-Write the two files that the search on the portfolio page needs:
+Write the files that the search on the portfolio page needs:
 
 ```bash
 python -m stan.ir export --output-dir ../djdhillxn.github.io/assets/json/stanlyric
 ```
 
 The lyrics can't be read back from those files. They place words in blocks of about eight lines and
-show at most three words in a row. The export checks this before it saves anything.
+show at most three words in a row. Our sentences about the songs repeat at most five. The export
+checks both before it saves anything. The [data card](docs/data_card.md#files-for-the-portfolio)
+says what is in each file.
 
 ## Work on it
 

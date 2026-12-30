@@ -7,15 +7,12 @@ cover the whole song.
 import pandas as pd
 
 from stan.corpus.lines import trace_lines
-from stan.jobs import load_answers
+from stan.jobs import MODELS, load_answers
 from stan.paths import ROOT
 from stan.sections.sheets import SOMEONE_ELSE, keep_text, kept_text
 
 LABELS = ROOT / "labels" / "sections.csv"
 COLUMNS = ["song_id", "text_id", "first_line", "type", "performers"]
-
-# The models in the order we trust them.
-MODELS = ["Gemma 4 31B", "Qwen3.8 27B"]
 
 
 def tidy(sections, sheet):

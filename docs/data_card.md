@@ -37,7 +37,7 @@ which stay out of the rap statistics. 49 of them have words, about 5,300 in all.
 | Source | Used for |
 |---|---|
 | [MusicBrainz](https://musicbrainz.org) | Track lists, release dates, credits, recording codes and links |
-| [Wikipedia](https://en.wikipedia.org) | Confirming songs; guests, producers and writers MusicBrainz lacks; most life events |
+| [Wikipedia](https://en.wikipedia.org) | Confirming songs; guests, producers and writers MusicBrainz lacks; most life events; which songs share a subject |
 | [LRCLIB](https://lrclib.net) | Lyrics and timing |
 | [CMU Pronouncing Dictionary][cmu], from Carnegie Mellon University | How words sound |
 
@@ -56,6 +56,9 @@ All in `data/processed`, joined by `song_id`.
 | `words` | Word | Line and word number, start for songs with word timing, text, usual spelling, sounds, syllables, whether the sounds are a guess, whether it is an ad-lib |
 | `events` | Event in his life | Date, kind, what happened, source |
 | `sections` | Verse, hook or other section, once the models have run | Type, performers, first and last line, start, end, whether the model was sure, and who made the split |
+| `passages` | Passage of about eight lines, once the models have run. Passage 0 is the whole song | Its lines and their text, whether it is his, what it is about and which model says so, theme, people, mood, story, and its topic by each method |
+| `topics` | Topic of each method | Name, telling words, number of passages and songs |
+| `pairs` | Two songs about the same thing in different words | How close they are, what they share, whether that is a stretch, what a fan said |
 | `left_out` | Track only MusicBrainz lists | Title, performers, release, date |
 
 - `tier` is 1 for studio albums, 2 for other songs he leads (including D12 and Bad Meets
@@ -106,6 +109,47 @@ lines and matches the times onto them, because some of the timing files are cens
 order. Stanza breaks and headings that name the performers can come from any other version of the
 song, even a censored one.
 
+## How the songs are described
+
+[`passages.py`](../src/stan/meaning/passages.py) cuts the 429 songs with lyrics into 4,320 passages,
+short enough to be about one thing. 78% have 6 to 10 lines, and 78% end where a stanza does. Lines
+that repeat an earlier one are left out, so a hook counts once.
+
+Gemma and Qwen read each song and its performers, but not its title, album or date. For every
+passage they fill in a form:
+
+- **About:** one plain sentence that doesn't quote the lyrics.
+- **Theme:** its main subject in one to three words.
+- **People:** the real people it is about or speaks to.
+- **Mood:** angry, cocky, joking, menacing, sad, sorry, loving, determined or thoughtful.
+- **Story:** his life, made up, or neither.
+
+The table has what Gemma says. Where Gemma has no answer, or repeats more than five words in a row
+from the song, it has what Qwen says. If that repeats the lyrics too, the passage has no
+description.
+
+`his` marks the passages where he performs more than half of the lines. Until there is a table of
+sections, only the 128 songs without guests count: 1,275 passages.
+
+In `pairs`, `meaning` and `words` are places in a list: 1 if each song is the other's closest.
+
+**Vectors** of the passages, the sentences and 2,590 test searches are in `data/answers`, one file
+for each model: 4,096 numbers per text from Qwen3-Embedding 8B, and 384 from GIST-small.
+
+**To check the vectors,** [`subjects.toml`](../src/stan/meaning/subjects.toml) lists 58 songs under
+24 subjects, from Wikipedia's categories. [`searches.toml`](../src/stan/ir/searches.toml) has 48
+searches by what a song is about, with the songs that count as right.
+
+## Labels made by hand
+
+These are in `labels/`, and Git keeps them.
+
+| File | One row per | Columns |
+|---|---|---|
+| `sections.csv` | Section of a song that was split by hand | Song, version of its text, first line, type, performers |
+| `passages.csv` | Description that was checked | Song, first and last line, theme in the fan's own words, model, sentence, which parts are wrong |
+| `pairs.csv` | Pair of songs in the quiz | The two songs, whether they are alike |
+
 ## Checks
 
 | Check | Result |
@@ -150,14 +194,52 @@ song, even a censored one.
   wording online, so nothing can confirm it.
 - **Event dates are only as exact as their source,** so some are just a month or a year.
 
+## Files for the portfolio
+
+These have no lyrics, so they can be public.
+
+| File | What is in it | Size |
+|---|---|---|
+| `stan_web_index.json` | Which words are in which block of about eight lines, for the search | About 6 MB |
+| `stan_ir_insights.json` | The facts on the cards | About 7 KB |
+| `stan_web_meaning.json` | A sentence for every passage and song, their vectors, and five similar songs for each song | About 3 MB |
+| `map.html` | The map, complete in one file | About 85 KB |
+
+**To search by meaning,** the page has to do what [`search.py`](../src/stan/ir/search.py) does. It
+doesn't do this yet, and the model hasn't been tried in a browser.
+
+1. Load `model` with [Transformers.js][tjs], in its 34 MB version: `dtype: "q8"`. Turn the search
+   into a vector with `{ pooling: "cls", normalize: true }`.
+2. Read `vectors` from base64 into an `Int8Array`. Each of the `sentences` has 384 numbers. Multiply
+   them with those of the search and add them up. The more, the closer.
+3. Give every song the score of its closest sentence. `songs` has the number of each sentence's song
+   in the index, and `lines` its first and last line.
+4. Bring this score and the one for words to an average of 0 and a standard deviation of 1, among
+   the songs with sentences. Then add the two. Skits have no sentences, so only their words count.
+5. Show the closest sentence as the reason. `similar` has the numbers of the five closest songs.
+
+**The map** fits in an `<iframe>`. It is light or dark like the reader's computer, unless its
+`<html>` says `data-theme="light"` or `"dark"`. Every choice can go in its address, as in
+`map.html#view=pca&areas=no`:
+
+| | Choices | At first |
+|---|---|---|
+| `song` | A title | `Stan` |
+| `view` | `umap` or `pca` | `umap` |
+| `areas` | Names of areas: `yes` or `no` | `yes` |
+| `words` | Closest songs by shared words: `yes` or `no` | `yes` |
+| `about` | What the song is about: `yes` or `no` | `no` |
+| `light` | What to light up, such as `Mood: Sad` | Nothing |
+
 ## Use
 
-Lyrics are copyrighted. They stay on this computer, Git ignores them, and nothing published
-from this project includes them beyond short quotes. The site and notebooks use derived
-numbers only.
+Lyrics are copyrighted. They stay on this computer, Git ignores them, and nothing published from
+this project includes them beyond short quotes. The same goes for vectors of the lyrics, because
+[they can be turned back into text][inversion]. The site and notebooks use derived numbers and our
+own sentences.
 
-The lyric search on the portfolio page needs an index of the words. The lyrics can't be read back
-from it: it places words in blocks of about eight lines, and shows at most three words in a row.
+The lyrics can't be read back from the search index: it places words in blocks of about eight
+lines, and shows at most three words in a row.
 
 To add a new album, put its MusicBrainz release in `scope.toml` and run
 `python -m stan.corpus --refresh`.
@@ -165,3 +247,5 @@ To add a new album, put its MusicBrainz release in `scope.toml` and run
 [cmu]: https://github.com/cmusphinx/cmudict
 [mcflow]: https://github.com/Computational-Cognitive-Musicology-Lab/MCFlow
 [curtains]: https://eminem.fandom.com/wiki/Curtains_Up_(Skit)
+[tjs]: https://huggingface.co/docs/transformers.js
+[inversion]: https://arxiv.org/abs/2310.06816

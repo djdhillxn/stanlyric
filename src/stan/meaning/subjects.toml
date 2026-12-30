@@ -1,0 +1,96 @@
+# Songs that share a subject, to test whether the vectors put them close together.
+#
+# From the categories of English Wikipedia on 2026-12-29: "Songs about ..." and a few kinds of songs
+# that say what happens in them. Subjects with only one of his songs are left out.
+
+"Horrorcore songs" = [
+    "the-slim-shady-lp/my-name-is",
+    "the-slim-shady-lp/97-bonnie-clyde",
+    "the-slim-shady-lp/role-model",
+    "the-slim-shady-lp/just-dont-give-a-fuck",
+    "the-marshall-mathers-lp/kill-you",
+    "the-marshall-mathers-lp/stan",
+    "the-marshall-mathers-lp/amityville",
+    "the-marshall-mathers-lp/kim",
+    "relapse/3-a-m",
+    "relapse/hell-breaks-loose",
+    "relapse/elevator",
+    "relapse/music-box",
+    "revival/framed",
+    "devils-night/aint-nuttin-but-music",
+    "the-notorious-b-i-g/dead-wrong",
+]
+"Diss tracks" = [
+    "the-eminem-show/without-me",
+    "the-death-of-slim-shady/fuel",
+    "eminem/campaign-speech",
+    "eminem/killshot",
+    "fat-joe/lord-above",
+    "ez-mil/realest",
+    "nicki-minaj/romans-revenge",
+    "obie-trice/shit-hits-the-fan",
+    "eminem/the-warning",
+]
+drugs = [
+    "the-slim-shady-lp/my-name-is",
+    "the-eminem-show/cleanin-out-my-closet",
+    "relapse/old-times-sake",
+    "relapse/beautiful",
+    "the-death-of-slim-shady/somebody-save-me",
+    "devils-night/purple-pills",
+    "juice-wrld/lace-it",
+    "nicki-minaj/majesty",
+    "the-weeknd/the-hills-remix",
+]
+"domestic violence" = [
+    "the-slim-shady-lp/97-bonnie-clyde",
+    "the-marshall-mathers-lp/stan",
+    "the-marshall-mathers-lp/the-real-slim-shady",
+    "the-marshall-mathers-lp/kim",
+    "the-eminem-show/cleanin-out-my-closet",
+    "recovery/space-bound",
+    "recovery/love-the-way-you-lie",
+]
+parenthood = [
+    "the-slim-shady-lp/my-name-is",
+    "the-slim-shady-lp/97-bonnie-clyde",
+    "the-eminem-show/cleanin-out-my-closet",
+    "encore/mockingbird",
+    "eminem/when-im-gone",
+]
+"American protest songs" = [
+    "the-eminem-show/sing-for-the-moment",
+    "encore/mosh",
+    "music-to-be-murdered-by/darkness",
+    "eminem/campaign-speech",
+]
+alcohol = ["the-slim-shady-lp/guilty-conscience", "relapse/crack-a-bottle", "eminem/shake-that"]
+"Murder ballads" = [
+    "the-slim-shady-lp/97-bonnie-clyde",
+    "the-marshall-mathers-lp/stan",
+    "the-marshall-mathers-lp/kim",
+]
+revenge = [
+    "the-marshall-mathers-lp/kim",
+    "the-marshall-mathers-lp-2/bad-guy",
+    "nicki-minaj/romans-revenge",
+]
+"the media" = [
+    "the-marshall-mathers-lp/the-way-i-am",
+    "the-marshall-mathers-lp/the-real-slim-shady",
+    "the-eminem-show/sing-for-the-moment",
+]
+addiction = ["recovery/not-afraid", "juice-wrld/lace-it"]
+bullying = ["the-slim-shady-lp/brain-damage", "recovery/no-love"]
+cannabis = ["eminem/from-the-d-2-the-lbc", "eminem/shake-that"]
+censorship = ["the-marshall-mathers-lp/the-real-slim-shady", "the-eminem-show/without-me"]
+crime = ["the-slim-shady-lp/guilty-conscience", "the-marshall-mathers-lp-2/bad-guy"]
+Detroit = ["eminem/detroit-vs-everybody", "trick-trick/welcome-2-detroit"]
+"Donald Trump" = ["eminem/campaign-speech", "big-sean/no-favors"]
+fame = ["the-marshall-mathers-lp-2/the-monster", "music-to-be-murdered-by/zeus"]
+loneliness = ["relapse/beautiful", "the-marshall-mathers-lp-2/the-monster"]
+mothers = ["the-eminem-show/cleanin-out-my-closet", "the-marshall-mathers-lp-2/headlights"]
+"police brutality in the United States" = ["revival/untouchable", "music-to-be-murdered-by/zeus"]
+"racism and xenophobia" = ["the-eminem-show/white-america", "revival/untouchable"]
+stalking = ["the-marshall-mathers-lp/stan", "the-marshall-mathers-lp-2/bad-guy"]
+violence = ["encore/like-toy-soldiers", "music-to-be-murdered-by/darkness"]

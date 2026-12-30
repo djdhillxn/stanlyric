@@ -1,14 +1,11 @@
 """A page on this computer for splitting songs into sections by hand, or checking the models."""
 
-import json
 import re
-import webbrowser
 from collections import Counter
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from itertools import chain, groupby
 from pathlib import Path
-from threading import Lock
 
+from stan.page import serve
 from stan.sections.questions import TRIAL, TYPES
 from stan.sections.score import find_doubts, songs_needed
 from stan.sections.sheets import SOMEONE_ELSE
@@ -73,44 +70,10 @@ def _rough_split(sheet):
     return tidy(sections, sheet)
 
 
-def serve(load_songs, sheets):
+def label(load_songs, sheets):
     """Open the page in the browser, and save each song's sections as they come in."""
-    saving = Lock()
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            if self.path == "/":
-                self.reply("text/html; charset=utf-8", PAGE.read_bytes())
-            elif self.path == "/songs":
-                songs = {"types": TYPES, "songs": load_songs(sheets)}
-                self.reply("application/json", json.dumps(songs).encode())
-            else:
-                self.send_error(404)
-
-        def do_POST(self):
-            # Other websites can't send this type here, so they can't change the labels.
-            if self.headers["Content-Type"] != "application/json":
-                return self.send_error(415)
-            song = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            with saving:
-                save_label(sheets[song["song_id"]], song["sections"])
-            self.reply("application/json", b"{}")
-
-        def reply(self, type, body):
-            self.send_response(200)
-            self.send_header("Content-Type", type)
-            self.send_header("Content-Length", len(body))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-        url = f"http://127.0.0.1:{server.server_port}"
-        print(f"Label songs at {url}\nPress Ctrl+C here when you're done.")
-        webbrowser.open(url)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            print()
+    serve(
+        PAGE,
+        load=lambda: {"types": TYPES, "songs": load_songs(sheets)},
+        save=lambda song: save_label(sheets[song["song_id"]], song["sections"]),
+    )
