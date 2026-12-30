@@ -1,7 +1,8 @@
 # Stan: project plan
 
-Version 6, 2026-12-29. The code for phases 0 to 3 is done, and so is a lyric search for the
-portfolio. [Section 4](#4-phases) shows what is next.
+Version 7, 2026-12-29. The code for phases 0 to 3 is done, and so is a lyric search for the
+portfolio. The voice, phases 4 and 7, is shelved because it costs money. What comes next is being
+picked in [IDEAS.md](IDEAS.md), and then this plan gets rewritten.
 
 Stan is a data-driven story of Eminem's lyrics from 1996 to 2026. It is built on a new
 Eminem-only dataset and tracks what he raps about, how he raps it, and who he raps with over
@@ -179,15 +180,14 @@ Sizes are guesses, in working sessions.
 | 1 | **Collect** | At least 95% of album songs have lyrics and timing | 2–3 | Done 2026-12-24: 100% have lyrics, 98.2% have timing |
 | 2 | **Structure** | Every song is split into sections, and 98% of lines name the right performers | 2 | Code done. Next: the three steps below |
 | 3 | **Solid ground** | Every word has its sounds, skits and song facts are in, and hand work survives small fixes | 1–2 | Done 2026-12-27 |
-| 4 | **Voice pilot** | 12 songs show whether his voice can be measured | 1–2 | Needs the songs |
+| 4 | **Voice pilot** | Five tests on 12 songs show whether his voice can be measured | 1–2 | Shelved 2026-12-29. It needs 17 tracks, $21.93 |
 | 5 | **How he builds a verse** | Rhyme, speed, vocabulary and swearing are measured, and checked against earlier studies | 2 | Needs phase 2 and the locked beliefs |
 | 6 | **Themes, people and personas** | Three kinds of topic model, his personas and the people in his life; first scorecard | 3–4 | Needs a list of themes and hand-labeled test verses |
-| 7 | **His voice across the career** | The voice map. Only if phase 4 passes | 2–3 | Needs more songs |
+| 7 | **His voice across the career** | The voice map, with the parts that passed in phase 4 | 2–3 | Shelved with phase 4 |
 | 8 | **The verdict** | The clues are put together, and the scorecard is complete | 1–2 | |
 | 9 | **The site** | Live in the portfolio | 3–5 | |
 
-- **If time runs short,** phases 5, 6 and 9 make a complete story. The voice is what would make it
-  one of a kind.
+- **Without the voice,** phases 5, 6 and 9 still make a complete story.
 - **From phase 5 on, every phase ends with a rough version of its main picture.** That way we
   judge the storytelling as we go.
 - **We plan one phase, build it, then plan the next.**
@@ -201,35 +201,112 @@ Sizes are guesses, in working sessions.
 
 ### Phase 4: the voice pilot
 
-**Goal:** find out on 12 songs whether his voice can be measured well enough to carry a chapter.
+**Shelved on 2026-12-29,** because nothing in this project may cost money. The details stay here in
+case that changes.
+
+**Goal:** find out on 12 songs whether his voice can be measured well enough to carry a chapter,
+and get a first look at Slim next to Eminem.
+
+**Done when** each of the five tests has a verdict, and the first voice map is drawn: every line of
+the two *Guilty Conscience* songs is a dot, placed by how it sounds and colored by who is talking.
+
+**The 12 songs**
 
 | Songs | Why these |
 |---|---|
-| *The Real Slim Shady*, *The Way I Am*, *Rock Bottom*, *Lose Yourself*, *Not Afraid*, *Love the Way You Lie*, *The Monster* | An expert has written down their rhythm and sounds, so we have an answer key |
-| *Guilty Conscience* | Its official a cappella and instrumental are on sale, so we can check how cleanly we lift out the voice |
-| *Guilty Conscience 2* | [Slim and Eminem argue][gc2] in one recording. If his selves sound different anywhere, it is here |
-| *3 a.m.* | The *Relapse* accent |
-| *Rap God* | The speed test, with a Guinness figure to match |
-| *My Band* | Six voices from D12 |
+| [*The Real Slim Shady*][t1], [*The Way I Am*][t2], [*Rock Bottom*][t3], [*Lose Yourself*][t4], [*Not Afraid*][t5], [*Love the Way You Lie*][t6], [*The Monster*][t7] | An expert [wrote down every verse][mcflow]: 4,792 syllables, each with its place in the bar and how he said it |
+| [*Guilty Conscience*][t8] | Slim in 1999. The a cappella is on sale, so we know what his voice really sounded like |
+| [*Guilty Conscience 2*][t9] | [Slim and Eminem argue][gc2] in one recording, 25 years later |
+| [*3 a.m.*][t10] | The *Relapse* accent |
+| [*Rap God*][t11] | The speed test: [157 syllables in 16.45 seconds][rapgod] |
+| [*My Band*][t12] | Six voices from D12 |
 
-The steps: lift out the voice, time every sound, find the beat, measure pitch and vowels, and
-recognize who is rapping.
+**Five extras**
 
-| Test | Answer key | Pass mark |
+| Track | What it's for |
+|---|---|
+| *Guilty Conscience*, [a cappella][t13] and [instrumental][t14] | His real voice, and the beat it belongs on |
+| *Just Don't Give a Fuck*, [a cappella][t15] | Three and a half more minutes of his real voice |
+| *Rap God*, [instrumental][t16] | A loud modern beat to hide those voices in |
+| [*Rap Game*][t17] | The D12 voices again, on another recording |
+
+**Buying them.** All 17 cost $21.93 in the iTunes Store, which sells songs with [no copy
+protection][itunes]. Each link opens the right version: explicit, and about as long as the one our
+lyrics belong to. If the Music app hides the store, [turn it on in the settings][store]. Songs
+already owned on CD or as files work too. Streaming downloads don't: they are protected, and we
+won't break that.
+
+**How it works**
+
+| Step | Where | Tool |
 |---|---|---|
-| Is the voice clean? | The official a cappella | Pitch and vowels within 5% of the real thing |
-| Is the timing right? | The seven transcriptions | 85% of syllables on the right sixteenth note |
-| Do we know who is rapping? | Hand labels for *My Band*, *Love the Way You Lie* and *The Monster* | 95% of lines |
-| Can we hear Slim apart from Eminem? | Hand labels for *Guilty Conscience 2* | None. It is our first look at the big question |
+| Check the files, copy only the sound, and mix his real voice with beats | Mac | `python -m stan.voice prepare` |
+| Lift out the voice | Colab | [audio-separator][sep] with [Kimberley Jensen's model][kim], the best of 81 in its own list |
+| Find the beats | Colab | [Beat This!][beat] |
+| Take voiceprints | Colab | [ReDimNet2][redim], which has also learned from singing |
+| Time every sound | Mac | [Montreal Forced Aligner][mfa], with the word sounds from phase 3 |
+| Measure pitch and vowels | Mac | [SwiftF0][f0] and [Praat][praat] |
+| Run the tests | Mac | `python -m stan.voice score` |
 
-If the first three pass, phase 7 goes ahead. If not, we drop the voice chapter and lose nothing
-else.
+**The tests**
 
-- **Tools:** all free. [audio-separator][sep], the [Montreal Forced Aligner][mfa],
-  [Beat This!][beat], [SwiftF0][f0] and [ReDimNet][redim] have MIT licenses. A
-  [voice quality model][vq] has an OpenRAIL license.
-- **The music:** songs bought from the iTunes store have [no copy protection][itunes]. Streaming
-  downloads do, and we won't break it.
+| Test | Answer key | Pass mark | What it opens |
+|---|---|---|---|
+| Is the voice clean? | His real voice, which we hid in beats ourselves | Pitch within half a semitone in 90% of lines, and average vowels within 5% | The voice chapter. If this fails, there is none |
+| Is the timing right? | The transcriptions | 85% of syllables on the right sixteenth note | His flow, speed and breathing |
+| Can we hear him bend a word? | 44 vowels that the expert heard differently from the dictionary | In 70% of them, our vowel is closer to what he said | Accents, and rhymes that only work the way he says them |
+| Do we know who is rapping? | Five songs labeled by hand | 95% of lines, with the D12 voices learned on one song and tested on the other | Voice ID as a double check on who raps what |
+| Does Slim sound different? | *Guilty Conscience 2*, labeled by hand | None. It is a first look | A first answer to how the story ends |
+
+Each test opens its own part of phase 7, so one failure doesn't sink the rest. Only the first is a
+must. It also shows how well his mid-range and his pauses survive, which beliefs 29 and 30 need.
+*Rap God* may add a bonus: if the record and its instrumental line up exactly, taking one from the
+other leaves his real voice of 2013.
+
+**Where the pass marks come from**
+
+- **Timing:** on everyday speech, the aligner is [off by 14 ms on average][mfa26]. If it does as
+  well on rap, 96% of syllables land on the right note. If it only does as well as [a 2026 method
+  on sung English][sung], which places 75% of sounds within 50 ms, 77% do. Both figures come from a
+  simulation on the seven transcriptions, and 85% lies between them.
+- **Vowels:** a study [pulled apart two people talking at once][vowels]. In its two examples,
+  single vowels were off by 11–12 Hz, but averages by only 1–6 Hz. So we use averages.
+- **Bent words:** luck alone would reach 70% less than once in 100 tries.
+
+**The catch in *Guilty Conscience 2*:** Slim raps in [a slightly distorted voice][gc2]. A computer
+could tell the two apart by that effect alone, which would prove nothing. So we do three things:
+
+1. Compare what the effect can't fake: pitch, speed, vowels and rhythm.
+2. Put a similar effect on his real 1999 voice, to see what it changes.
+3. Ask the better question: who is closer to the Slim of 1999, the Slim of 2024 or the Eminem of
+   2024?
+
+**Rules**
+
+- **Beliefs first.** Until they are locked, we only look at how accurate the measurements are, and
+  never at how the songs differ. One to add before locking: "On *Guilty Conscience 2*, Slim is an
+  impression. He sounds more like the Eminem of 2024 than the Slim of 1999."
+- **Private.** Songs and lifted voices stay on this computer, in a private Drive folder and in the
+  Colab session. They are never in Git and never on the site.
+- **One model first.** Only if the first test fails do we try other ways to lift out the voice.
+- **As released.** We measure the voice on the record, with its effects and doubled takes.
+- **Shouting waits for phase 7,** because it takes a few dozen lines judged by ear. A [voice
+  quality model][vq] may help.
+
+**Order of work**
+
+1. Write the code, its tests with made-up sounds, and the voice step of the Colab notebook. That
+   step runs on the Mac first, with a short made-up clip.
+2. By hand: buy the tracks, lock the beliefs, and label five more songs: both *Guilty Conscience*
+   songs, *My Band*, *Love the Way You Lie* and *The Monster*, 70 stanzas in all. *Rap Game* is
+   already one of the 28 trial songs.
+3. Run `prepare`, drag its folder into Drive, and run the notebook. It skips the questions that are
+   already answered.
+4. Run `score`, look at the results in `02_voice_pilot.ipynb`, and decide which parts of phase 7
+   go ahead.
+
+New on the Mac: the aligner in its own Conda environment, about 350 MB to download, and SwiftF0 and
+Praat in `stan`. Trying out the notebook takes about 1.3 GB more, which is deleted afterwards.
 
 ### Phase 5: how he builds a verse
 
@@ -362,7 +439,7 @@ Settled:
 1. **Scope:** tiers 1–3. Leaks and unreleased songs are out.
 2. **Who raps what:** an LLM proposes it, and the doubtful songs are checked by hand.
 3. **LLM:** open-weight models on Google Colab, and no paid AI services.
-4. **Audio:** in, from our own files. It has to pass the pilot first.
+4. **Audio:** shelved on 2026-12-29. Nothing in this project may cost money.
 5. **Website stack:** SvelteKit.
 6. **Archive:** everything in `archive/` stays local, with an ignore rule.
 7. **Portfolio page:** a lyric search for now. The Stan site replaces it in phase 9.
@@ -370,11 +447,11 @@ Settled:
 
 Still open:
 
-- Is "Who is the real Slim Shady?" the right thread? Phases 4 and 5 are useful either way.
-- The music: are the songs already owned as files or CDs? If not, the 12 for the pilot cost about
-  $15.
+- Which [ideas](IDEAS.md) come next?
+- Is "Who is the real Slim Shady?" still the right thread, now that the voice is shelved?
 - Should the two Benzino disses, *Nail in the Coffin* and *The Sauce*, count as official?
-- The Genius token and the Last.fm key, both free, can wait until phase 6.
+- The Genius token is free and can wait until phase 6. The Last.fm key isn't needed anymore, because
+  ListenBrainz has play counts without one.
 
 ## 9. The repo
 
@@ -429,6 +506,9 @@ which only matters if we ever use it.
 - [LALA, a literary and linguistic analysis benchmark (2026)](https://arxiv.org/abs/2610.34080)
 - [UGI leaderboard: refusals and pop-culture knowledge](https://huggingface.co/spaces/DontPlanToEnd/UGI-Leaderboard)
 - [Google Colab FAQ](https://research.google.com/colaboratory/faq.html)
+- [McAuliffe et al. (2026), Montreal Forced Aligner and the state of alignment][mfa26]
+- [Vocal Music under Phoneme-Conditional Analysis (2026)][sung]
+- [Stanley, Johnson and Brown (2025), speech separation and vowel formants][vowels]
 
 [swift]: https://www.eurekalert.org/news-releases/1098931
 [tupac]: https://www.rug.nl/news/2021/08/how-changing-his-accent-helped-rapper-2pac-to-forge-a-credible-west-coast-identity?lang=en
@@ -438,6 +518,30 @@ which only matters if we ever use it.
 [mfa]: https://github.com/MontrealCorpusTools/Montreal-Forced-Aligner
 [beat]: https://github.com/CPJKU/beat_this
 [f0]: https://github.com/lars76/swift-f0
-[redim]: https://github.com/IDRnD/redimnet
+[redim]: https://github.com/PalabraAI/redimnet2
+[kim]: https://huggingface.co/KimberleyJSN/melbandroformer
+[praat]: https://github.com/YannickJadoul/Parselmouth
+[mfa26]: https://arxiv.org/abs/2606.18466
+[sung]: https://arxiv.org/abs/2608.30823
+[vowels]: https://doi.org/10.1515/lingvan-2024-0152
+[rapgod]: https://en.wikipedia.org/wiki/Rap_God
+[store]: https://support.apple.com/guide/music/mus3e2346c2/mac
 [vq]: https://huggingface.co/tiantiaf/wavlm-large-voice-quality
 [itunes]: https://support.apple.com/guide/music/aside/glosf8b7af70/1.6/mac/26
+[t1]: https://music.apple.com/us/album/1440866782?i=1440866926
+[t2]: https://music.apple.com/us/album/1440866782?i=1440866925
+[t3]: https://music.apple.com/us/album/1440871441?i=1440871842
+[t4]: https://music.apple.com/us/album/1649858043?i=1649858049
+[t5]: https://music.apple.com/us/album/1440734121?i=1440734130
+[t6]: https://music.apple.com/us/album/1440734121?i=1440734138
+[t7]: https://music.apple.com/us/album/1440819356?i=1440820363
+[t8]: https://music.apple.com/us/album/1440871441?i=1440871785
+[t9]: https://music.apple.com/us/album/1755022177?i=1755022508
+[t10]: https://music.apple.com/us/album/1440558626?i=1440558628
+[t11]: https://music.apple.com/us/album/1440819356?i=1440820081
+[t12]: https://music.apple.com/us/album/1440724174?i=1440724391
+[t13]: https://music.apple.com/us/album/1453196979?i=1453197254
+[t14]: https://music.apple.com/us/album/1453196979?i=1453197253
+[t15]: https://music.apple.com/us/album/1453196979?i=1453197256
+[t16]: https://music.apple.com/us/album/1711706285?i=1711706957
+[t17]: https://music.apple.com/us/album/1649858043?i=1649858319
