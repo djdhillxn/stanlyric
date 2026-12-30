@@ -1,16 +1,11 @@
-"""Asks the models what each link is for, and joins what they and the fan say about it."""
+"""Asks the models what each link is for, and joins what they say about it."""
 
 import hashlib
 
 import pandas as pd
 
-from stan.jobs import question, record
-from stan.meaning.pairs import best_answers
-from stan.paths import ROOT
+from stan.jobs import answers_about_songs, question, record
 
-JOB = "quotes"
-LABELS = ROOT / "labels" / "quotes.csv"
-LINK = ["newer", "older", "kind"]  # what tells one link from another
 AROUND = 2  # lines to show before and after a passage
 PLACES = 3  # where a song says a name, to show no more than this
 
@@ -36,11 +31,12 @@ Answer with JSON only, in this form:
 
 
 def ask_all(links, songs, lines):
-    """The question about each link that is his. Two versions of one song need no question."""
+    """The question about each link. Two versions of the same song need none."""
     names = _name_everything(songs)
     text = lines.set_index(["song_id", "line"])["text"].to_dict()
+    form = _answer_form()
     questions = []
-    for link in links[links["his"] & ~links["version"]].itertuples():
+    for link in links[~links["version"]].itertuples():
         newer = _show(text, link.newer, link.newer_lines)
         content = f"Newer song: {names[link.newer]}\n{newer}\n\n"
         if link.kind == "album":
@@ -52,34 +48,28 @@ def ask_all(links, songs, lines):
             content += f"Older song: {names[link.older]}\n{older}"
         id = " + ".join([link.newer, link.older, link.kind])
         text_id = hashlib.sha256(content.encode()).hexdigest()[:8]
-        questions.append(question(id, text_id, INSTRUCTIONS, content, _answer_form()))
+        questions.append(question(id, text_id, INSTRUCTIONS, content, form))
     return questions
 
 
 def _name_everything(songs):
     """Every song and album with its year."""
     albums = songs[songs["tier"] == 1].groupby("album")["year"].min()
-    names = dict(
-        zip(songs["song_id"], songs["title"] + " (" + songs["year"].astype(str) + ")", strict=True)
-    )
+    named = songs["title"] + " (" + songs["year"].astype(str) + ")"
+    names = dict(zip(songs["song_id"], named, strict=True))
     return names | {album: f"{album} ({year})" for album, year in albums.items()}
 
 
 def _show(text, song, numbers):
-    parts = find_parts(numbers)
-    shown = ("\n".join(text[song, n] for n in part if (song, n) in text) for part in parts)
-    return "\n...\n".join(shown)
-
-
-def find_parts(numbers):
-    """The lines to show of a passage, with those around it. Lines far apart make several parts."""
+    """The lines of a passage with those around it. Lines far apart make several parts."""
     parts = []
     for number in numbers:
         if parts and number - AROUND <= parts[-1][-1] + 1:
             parts[-1] = range(parts[-1][0], number + AROUND + 1)
         else:
             parts.append(range(number - AROUND, number + AROUND + 1))
-    return parts[:PLACES]
+    shown = ("\n".join(text[song, n] for n in part if (song, n) in text) for part in parts[:PLACES])
+    return "\n...\n".join(shown)
 
 
 def _answer_form():
@@ -92,24 +82,20 @@ def _answer_form():
     )
 
 
-def add_answers(links, songs, lines):
-    """Add what the models and the fan said about each link, and whether he means it.
+def add_answers(links, songs, lines, lyrics):
+    """Add what the models say about each link: whether he means it, his tone, and what he does.
 
-    `means_it` goes by the fan, or by the models for a link that the fan hasn't seen. It is empty if
-    nobody has said anything yet.
+    He means it if every model calls it a callback. `answered` says whether any of them did answer.
     """
-    questions = ask_all(links, songs, lines)
-    said = pd.DataFrame(best_answers(JOB, questions, "why"), columns=["judged", "tone", "why"])
-    ids = pd.DataFrame([asked["id"].split(" + ") for asked in questions], columns=LINK)
-    links = links.merge(ids.join(said), how="left", on=LINK)
-    links = links.merge(load_labels(), how="left", on=LINK)
-    by_fan = links["answer"].map({"known": True, "new": True, "no": False})
-    by_model = links["judged"].map({"callback": True, "habit": False, "luck": False})
-    return links.assign(means_it=by_fan.fillna(by_model))
-
-
-def load_labels():
-    """The fan's answer to each link: "known", "new" to the fan but meant, or "no"."""
-    if not LABELS.exists():
-        return pd.DataFrame(columns=[*LINK, "answer"])
-    return pd.read_csv(LABELS)
+    rows = [
+        {
+            "answered": bool(answers),
+            "means_it": bool(answers) and all(said["judged"] == "callback" for said in answers),
+            "tone": best.get("tone"),
+            "why": best.get("why"),
+        }
+        for answers, best in answers_about_songs(ask_all(links, songs, lines), "why", lyrics)
+    ]
+    said = pd.DataFrame(rows, links.index[~links["version"]])
+    links = links.join(said)
+    return links.assign(**{name: links[name].eq(True) for name in ("answered", "means_it")})

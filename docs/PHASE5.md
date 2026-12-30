@@ -1,8 +1,8 @@
 # Phase 5: quotes, speed, the crowd and a game
 
-Planned and coded on 2026-12-30. [What is left](#what-is-left) needs the answers from Colab, the
-locked beliefs, or you. The [project plan](PLAN.md) shows where this phase fits, and the ideas come
-from [IDEAS.md](IDEAS.md).
+Planned and coded on 2026-12-30. The [project plan](PLAN.md) shows where this phase fits, and the
+ideas come from [IDEAS.md](IDEAS.md). `python -m stan build` makes all of it, and
+[the README](../README.md) says how to add the answers from Colab.
 
 This is round one of the "should do" ideas. Each part says something about single songs, so most of
 it already works without the answers from Colab.
@@ -16,12 +16,10 @@ it already works without the answers from Colab.
 
 - [How ideas 5 to 12 are split](#how-ideas-5-to-12-are-split)
 - [What goes on the site](#what-goes-on-the-site)
-- [Before anyone looks at results](#before-anyone-looks-at-results)
 - [A. He quotes himself](#a-he-quotes-himself)
 - [B. Speed and beat](#b-speed-and-beat)
 - [C. What the crowd picked](#c-what-the-crowd-picked)
 - [D. Odd one out](#d-odd-one-out)
-- [What is left](#what-is-left)
 - [What the Colab run can change](#what-the-colab-run-can-change)
 - [Left out on purpose](#left-out-on-purpose)
 - [Round two, in outline](#round-two-in-outline)
@@ -31,7 +29,7 @@ it already works without the answers from Colab.
 | Round | Ideas | Why |
 |---|---|---|
 | **One:** this phase | 11 He quotes himself, 12 Speed and beat, 7 What the crowd picked, 6 Odd one out | They describe single songs. They need only free data that we have or can get, and they get better with the answers from Colab |
-| **Two:** [phase 6](#round-two-in-outline) | 8 The river of themes, 9 The cast, 10 Songs that changed him | They show change over the years. All three need the answers from Colab, the locked beliefs, and one table that they share: the themes of every song in order of release |
+| **Two:** [phase 6](#round-two-in-outline) | 8 The river of themes, 9 The cast, 10 Songs that changed him | They show change over the years. All three need the answers from Colab, and one table that they share: the themes of every song in order of release |
 | Built in phase 4 | 5 Search by meaning | Only its move to the portfolio is left |
 
 ## What goes on the site
@@ -48,29 +46,6 @@ picture and one card**, and the whole site has about eight sections.
 | C | If the crowd had picked the singles | Never a single, yet a hit. What stans play on repeat. Love this hit? Try this deep cut |
 | D | The game | Which song is this? You against the machines |
 
-## Before anyone looks at results
-
-**Lock the beliefs first.** A list of his fastest songs already gives away belief 15, and a list of
-quotes gives away belief 18. So `build` and all the checks run at any time, but the steps that show
-results for A and B refuse until [fan_priors.md](fan_priors.md) is locked. C and D touch none of the
-beliefs.
-
-**Belief 18 needs a decision.** Its test counts quotes per song. But a song on *The Death of Slim
-Shady* had more than 400 older songs to quote, and one on *The Slim Shady LP* had about 40. So we
-also count quotes per 100 older songs. The list should say which of the two decides.
-
-**Write down your guesses.** Results are more fun when you called them first. These can go on the
-list before you lock it:
-
-| Guess | How the data answers |
-|---|---|
-| Which older song does he quote most? | The number of later songs that quote it |
-| Does he save the fastest part for the end? | Where the fastest 15 seconds are, in songs he performs alone |
-| Is he faster when he is angry? | Angry passages against the rest of the same song |
-| Which song that was never a single do fans play most, album by album? | Plays, against what is usual for its place on the album |
-| Do the funny songs or the serious ones last? | Plays inside each album, by mood |
-| Which of his albums does he talk down most? | Later lines that name an album, checked by hand |
-
 ## A. He quotes himself
 
 **How it works**
@@ -86,17 +61,16 @@ list before you lock it:
    two or more of 36,418 songs by other artists, it is an everyday phrase.
 4. **Set other versions apart,** such as *'97 Bonnie & Clyde* and *Just the Two of Us*. They are
    the songs he wrote twice.
-5. **Count only what he performs himself,** in both songs. Until we know who raps what, that means
-   the songs he performs alone.
+5. **Count only what he performs himself,** in both songs. The models say who raps what. Without
+   them, only the songs count that he performs alone.
 6. **Ask what the quote is for.** Gemma and Qwen see both passages. They say whether it is a
-   callback, a habit or luck, and what he does with it, in one sentence of our own words. The
-   public picture shows that sentence instead of the lyrics.
-7. **You check them** on a page with the two passages side by side: "Yes, I knew it", "Yes, and it's
-   new to me", or "No, it's a habit or luck". What you say counts more than what the models say.
+   callback, a habit or luck, and what he does with it, in one sentence of our own words. A quote
+   only counts if both call it a callback. The public picture shows that sentence instead of the
+   lyrics.
 
 He also names his older songs and albums outright. A title counts if at most 20 songs by other
 artists contain it, and only in later songs. That gives 156 mentions of 72 titles, and 46 mentions
-of 10 albums. Many of these are ordinary words too, so they go through steps 6 and 7 as well.
+of 10 albums. Many of these are ordinary words too, so both models look at them as well.
 
 **What the checks show**
 
@@ -115,21 +89,22 @@ of 10 albums. Many of these are ordinary words too, so they go through steps 6 a
 - **The five it misses** only borrow a sound, a title or a few changed words, as *Guilty Conscience
   2* does. They are in [`known.toml`](../src/stan/quotes/known.toml) with the others, each with its
   source, so the picture has them too.
-- **It finds 150 quotes** of 119 phrases, across 174 songs. For now, 20 of them are surely between
-  two passages of his own.
+- **It finds 150 quotes** of 119 phrases, across 174 songs. The models then weed out what he doesn't
+  mean.
 - **Luck explains at most one in five.** The same search between his songs and 209 songs by 16 other
   rappers gives 21% of what it gives among his own. Rappers quote each other too, so not all of that
-  is luck. Asking for more points doesn't lower the share. Only checking them does.
+  is luck. Asking for more points doesn't lower the share, so the models have to tell them apart.
 
 **Also from the same code**
 
 - Phrases that come back in three or more songs.
 - The songs he wrote twice, with how much of them is the same.
 - The albums he names, and whether he is proud or critical of them.
-- Belief 18, counted both ways.
+- Whether he quotes himself more and more: per song, and per 100 older songs. A song on *The Death
+  of Slim Shady* had more than 400 older songs to quote, and one on *The Slim Shady LP* about 40.
 
-**It passes if** it still finds nine of the 14, and at least half of the 60 strongest quotes ring
-true to you. If not, only the links that you confirmed go on the site.
+**It passes if** both models call at least seven of the nine known callbacks that it finds a
+callback. If not, only the known ones go on the site.
 
 *Skill on show:* sequence alignment, and measuring luck with other artists' songs.
 
@@ -187,9 +162,9 @@ second view asks whether a song is fast all the way or only in one burst.
 - The fastest 15 and 30 seconds of every song, and how many words he raps in it.
 - Whether he saves the fastest part for the end.
 - Whether he is faster when he is angry, inside the same song. This needs the moods from Colab.
-- Him against his guests on the same beat. This needs to know who raps what.
-- Once the beliefs are locked: belief 15, and the first half of belief 24. The other half needs the
-  rhymes of phase 7.
+- Him against his guests on the same beat, and as a guest against his own songs of that year. This
+  needs to know who raps what.
+- How fast he is on every album, and whether he got faster.
 
 **It passes if** every record above is within 5%, and at least 75% of the tempos agree.
 
@@ -266,46 +241,29 @@ plays, most of them guest verses. So this part is only about the albums.
 2. **Three rounds for every topic,** in an order that never changes. Researchers
    [test topic models like this][tea], and [a later study][rounds] recommends this very form:
    whole texts, three of a kind and one that isn't.
-3. **You play, and so do both models,** on the same rounds. `score` shows who did better, and which
-   topics nobody can tell apart. Those stay out of round two.
-4. **A second game: which song is this?** You get our sentence on a whole song and four titles, 40
+3. **Both models play it** for each of our three ways to find topics. That shows which way works
+   best, and which topics nobody can tell apart. Those stay out of round two.
+4. **A second game: which song is this?** It gives our sentence on a whole song and four titles, 40
    times. Only the 100 songs with the most listeners are in it, and no sentence has a word of its
    title.
-5. **The same page becomes the mini-game on the site.** It has only our own sentences, no lyrics.
+5. **Visitors of the site can play both.** The page has only our own sentences, no lyrics.
 
 **How sure is a score?** With 80 rounds, it is right to within about 9 points. A gap of 25 points
 between two players shows up 96% of the time, and one of 15 points 64% of the time.
 
-**It passes if** you find the odd one out in at least two rounds of three. In the study, people were
-right in almost 85% of rounds for a good model. If you score below half, the topics are too muddled
-for round two, and we go with the list of themes instead.
+**It passes if** the models find the odd one out in at least two rounds of three. In the study,
+people were right in almost 85% of rounds for a good model. Below half, the topics are too muddled
+for round two, and we go with a list of themes instead.
 
-**Play before you read the list of topics** that `python -m stan.meaning build` prints. It gives
-some of the answers away.
-
-*Skill on show:* testing a topic model with people, the way the field does it.
-
-## What is left
-
-The [README](../README.md#quotes-speed-and-the-crowd) has the commands. Everything below was
-rehearsed with invented answers, on the real songs.
-
-| | When | What |
-|---|---|---|
-| 1 | The first Colab run | Give it everything in `data/jobs`. That now has 90 short questions about quotes as well |
-| 2 | After `stan.sections build` and `stan.meaning build` | Run `build` of `stan.quotes` and `stan.speed` again. Then songs with guests count too, and `score` of `stan.crowd` shows which themes and moods last |
-| 3 | Before you study the topics | **Play odd one out.** The list of topics gives some of the answers away |
-| 4 | After the quiz on pairs | The second, short Colab run, with `pairs.jsonl`, `quotes.jsonl` and `game.jsonl`. It skips what the models have answered already |
-| 5 | Once the beliefs are locked | **Check the 60 strongest quotes** with `stan.quotes label`. The rest is optional. Then look at the results and pictures of A and B |
-| 6 | At the end | **Choose** one picture and at most one card for each part |
+*Skill on show:* testing a topic model the way the field does it.
 
 ## What the Colab run can change
 
 | If the run shows that | Then |
 |---|---|
-| more than one description in ten is wrong | The themes in C and the game wait until that is fixed. A and B go on |
+| the two models often disagree on what a verse is about | The themes in C and the game wait until that is fixed. A and B go on |
 | topics made from the sentences are no good | C and D use whichever of the three methods did best |
-| the models can't tell who raps what | A and B keep to the 128 songs he performs alone, plus those checked by hand |
+| the models can't tell who raps what | A and B keep to the 128 songs he performs alone |
 | the models refuse the violent verses | We try a Mistral model for those songs, as the project plan says |
 
 ## Left out on purpose
@@ -320,9 +278,9 @@ rehearsed with invented answers, on the real songs.
 
 ## Round two, in outline
 
-Phase 6 gets its own plan like this one, once the answers are in and the beliefs are locked. All
-three ideas read from one new table: how much of each song goes to each theme, in order of release.
-That also takes the fourth way of finding topics, the list of themes.
+Phase 6 gets its own plan like this one, once the answers are in. All three ideas read from one new
+table: how much of each song goes to each theme, in order of release. That also takes the fourth way
+of finding topics, a list of themes that the models draft.
 
 | | Main picture | How | Also from the same code |
 |---|---|---|---|
@@ -331,7 +289,6 @@ That also takes the fourth way of finding topics, the list of themes.
 | 10 | **Songs that changed him** | For each song: how new it is against the songs before it, and how much of that stays in the songs after. The method comes from [a study of speeches in the French Revolution][barron] | The songs that led nowhere. The year he changed most |
 
 - **Luck** is the same picture with the songs in shuffled order.
-- **It ends with the first scorecard** for the beliefs about what he raps about.
 - **It goes in one package,** `src/stan/years/`, with the same steps.
 
 [shorthand]: https://shorthand.com/the-craft/whats-working-content-data-dive/

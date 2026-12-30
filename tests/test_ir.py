@@ -134,7 +134,7 @@ def test_cards_show_words_that_only_one_song_has_and_its_title_lacks():
         "c": ["both"],
     }
     songs, lines, words = make_corpus(texts)
-    cards = build_insights(build_index(songs, lines, words), songs, lines, words, locked=False)
+    cards = build_insights(build_index(songs, lines, words), songs, lines, words)
     assert [(card["word"], card["title"], card["tf"]) for card in cards["pinpoint_words"]] == [
         ("zebra", "Song salsa", 3)
     ]
@@ -143,14 +143,14 @@ def test_cards_show_words_that_only_one_song_has_and_its_title_lacks():
 def test_cards_put_a_known_phrase_first_and_count_what_its_words_say_alone():
     texts = {"a": ["moms spaghetti"], "b": ["moms"], "c": ["spaghetti"], "d": ["hey"]}
     songs, lines, words = make_corpus(texts)
-    cards = build_insights(build_index(songs, lines, words), songs, lines, words, locked=False)
+    cards = build_insights(build_index(songs, lines, words), songs, lines, words)
     card = cards["signature_phrases"][0]
     assert (card["phrase"], card["title"]) == ("moms spaghetti", "Song a")
     # One of four songs is 2 bits. Each word alone leaves two songs open, so it gives 1.
     assert (card["info_gain_bits"], card["synergy_bits"]) == (2, 1)
 
 
-def test_albums_and_years_are_compared_once_the_beliefs_are_locked():
+def test_cards_compare_albums_and_years():
     texts = {f"sea{n}": ["ocean waves"] for n in range(5)}
     texts |= {f"land{n}": ["mountain waves"] for n in range(5)}
     texts["sea0"].append("dada")
@@ -158,11 +158,10 @@ def test_albums_and_years_are_compared_once_the_beliefs_are_locked():
     facts = {id: {"album": id[:-1], "year": 1997 + int(id[-1])} for id in texts}
     songs, lines, words = make_corpus(texts, facts)
     index = build_index(songs, lines, words)
-    before, after = (build_insights(index, songs, lines, words, locked) for locked in (False, True))
-    assert set(after) - set(before) == {"album_signatures", "cross_era_echoes"}
-    words = {album["album"]: album["terms"][0]["word"] for album in after["album_signatures"]}
+    cards = build_insights(index, songs, lines, words)
+    words = {album["album"]: album["terms"][0]["word"] for album in cards["album_signatures"]}
     assert words == {"sea": "ocean", "land": "mountain"}
-    (echo,) = after["cross_era_echoes"]
+    (echo,) = cards["cross_era_echoes"]
     assert (echo["query"], echo["song_count"], echo["year_span"]) == ("dada", 2, 2)
 
 

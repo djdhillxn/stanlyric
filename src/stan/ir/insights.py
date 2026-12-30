@@ -41,14 +41,14 @@ ECHOES = {
 HIDDEN = re.compile(r"\b(?:nigg|fag|retard|dyke|trann|chink|kike|spics?\b|erra\b|rana\b)")
 
 
-def build_insights(index, songs, lines, words, locked):
-    """What the page's cards show. Comparing albums and years has to wait until `locked`."""
+def build_insights(index, songs, lines, words):
+    """What the page's cards show."""
     songs = songs[~songs["is_skit"] & songs["song_id"].isin(words["song_id"].unique())]
     words = split_words(words, index["aliases"])[0]
     words = words[words["song_id"].isin(songs["song_id"]) & ~words["ad_lib"] & ~words["guessed"]]
     words = words.merge(lines[["song_id", "line", "repeated"]], on=["song_id", "line"])
     singles, pairs = _find_owners(words, songs), _find_owners(_pair_up(words), songs)
-    insights = {
+    return {
         "corpus_summary": {
             "indexed_songs": len(songs),
             "vocabulary_size": len(index["vocab"]),
@@ -57,11 +57,9 @@ def build_insights(index, songs, lines, words, locked):
         "signature_phrases": _pick_phrases(pairs, singles, len(songs)),
         "pinpoint_words": _pick_words(singles),
         "idf_shift": _weigh_names(index, singles, len(songs)),
+        "album_signatures": _compare_albums(index, words, songs),
+        "cross_era_echoes": _trace_echoes(words, songs),
     }
-    if locked:
-        insights["album_signatures"] = _compare_albums(index, words, songs)
-        insights["cross_era_echoes"] = _trace_echoes(words, songs)
-    return insights
 
 
 def _pair_up(words):

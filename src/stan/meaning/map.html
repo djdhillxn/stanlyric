@@ -520,6 +520,11 @@
       addEventListener("resize", draw);
       readAddress();
       map.classList.add("moving"); // only now, so that the dots don't fly in at the start
+
+      // Tell the page around this one how tall it is, so that it can make room.
+      new ResizeObserver(() => {
+        parent.postMessage({ height: document.documentElement.offsetHeight }, "*");
+      }).observe(document.body);
     </script>
   </body>
 </html>

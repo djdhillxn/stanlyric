@@ -10,8 +10,8 @@ import base64
 
 import numpy as np
 
-from stan.meaning.describe import long_runs
 from stan.meaning.songs import closest, song_vectors
+from stan.text import long_runs
 from stan.vectors import SMALL, load_vectors
 
 BROWSER_MODEL = "Xenova/GIST-small-Embedding-v0"  # the same model, made to run in a browser

@@ -1,4 +1,8 @@
-"""Small text helpers shared by the sources and the corpus."""
+"""Small text helpers that several parts share."""
+
+import re
+
+QUOTE = 5  # words in a row that a sentence of ours may share with the lyrics
 
 PLAIN = str.maketrans(
     {
@@ -24,3 +28,9 @@ PLAIN = str.maketrans(
 def plain(text):
     """Swap typographic, lookalike and invisible characters for plain ones."""
     return text.translate(PLAIN)
+
+
+def long_runs(text):
+    """Every run of words in a text that is too long to repeat in a sentence of ours."""
+    words = re.findall(r"\w+", re.sub(r"['’]", "", text.lower()))
+    return {tuple(words[n : n + QUOTE + 1]) for n in range(len(words) - QUOTE)}

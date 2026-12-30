@@ -1,13 +1,12 @@
-"""Lyric sheets: what a model or a person needs in order to split a song into sections."""
+"""Lyric sheets: what a model needs in order to split a song into sections."""
 
 import hashlib
 
 import pandas as pd
 
-from stan.paths import PROCESSED, ROOT
+from stan.paths import PROCESSED
 
 SOMEONE_ELSE = "Someone else"
-TEXTS = ROOT / "data" / "texts"
 
 
 def load_sheets():
@@ -38,16 +37,3 @@ def make_sheet(song_id, song, lines):
         # Sections point at line numbers, so this says which text the numbers belong to.
         "text_id": hashlib.sha256("\n".join(lines["text"]).encode()).hexdigest()[:8],
     }
-
-
-def keep_text(sheet):
-    """Save a song's lyrics, so that sections made from them can move to a corrected text."""
-    TEXTS.mkdir(parents=True, exist_ok=True)
-    text = "\n".join(line["text"] for line in sheet["lines"])
-    (TEXTS / f"{sheet['text_id']}.txt").write_text(text)
-
-
-def kept_text(text_id):
-    """The lines of a text that was saved this way, or none if it wasn't."""
-    path = TEXTS / f"{text_id}.txt"
-    return path.read_text().split("\n") if path.exists() else []

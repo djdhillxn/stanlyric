@@ -1,8 +1,8 @@
 """Two games with our own sentences: which verse is about something else, and which song is this?
 
-The first one is how researchers test topic models. If a fan can't tell which of four verses comes
-from another topic, that topic doesn't mean much. The models play the same rounds. Neither game has
-any lyrics, so the page can also go on the site.
+The first one is how researchers test topic models. If nobody can tell which of four verses comes
+from another topic, that topic doesn't mean much. The models play it for each of our three methods.
+Neither game has any lyrics, so visitors of the site can play too.
 """
 
 import random
@@ -14,15 +14,13 @@ import pandas as pd
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 from stan.crowd.build import PLAYS
-from stan.jobs import load_answers, question, record, save_job
+from stan.jobs import load_answers, question, record
 from stan.meaning.songs import pick_songs
-from stan.page import draw, serve
-from stan.paths import ROOT
+from stan.meaning.topics import METHODS
+from stan.page import draw
 from stan.vectors import text_id
 
 PAGE = Path(__file__).with_name("game.html")
-LABELS = ROOT / "labels" / "game.csv"
-JOB = "game"
 CARDS = 4  # in a round
 ROUNDS = 3  # for each topic
 FAMOUS = 100  # songs with the most listeners, for the second game
@@ -41,41 +39,33 @@ titles of four songs. Say which song it describes.
 FORM = 'Answer with JSON only, in this form: {"card": 1}\n'
 
 
-def play(songs, passages, topics):
-    """Write the questions for the models and the page for the site, and let the fan play."""
-    rounds = make_rounds(songs, passages, topics)
-    save_job(JOB, [_ask(one) for one in rounds])
-    draw(PAGE, rounds, "game")
-    done = dict(zip(*(load_labels()[name] for name in ("id", "right")), strict=True))
-    serve(PAGE, lambda: [one | {"saved": done.get(one["id"])} for one in rounds], save_label)
-
-
 def make_rounds(songs, passages, topics):
-    """The rounds of both games. For the same topics, they are always the same.
+    """The rounds of both games, one per row.
 
     `right` is the number of the right card. `clue` is what the other game would ask for: what the
-    three verses are about, or the description of the song.
+    three verses are about, or the description of the song. `method` is how the topic was found.
     """
     rng = random.Random(8)
-    rounds = [*_find_odd_ones(passages, topics, rng), *_find_songs(songs, passages, rng)]
-    return [{"id": text_id("\n".join(one["cards"])), **one} for one in rounds]
+    rounds = [one for method in METHODS for one in _find_odd_ones(passages, topics, method, rng)]
+    rounds = pd.DataFrame(rounds + _find_songs(songs, passages, rng))
+    return rounds.assign(id=rounds["cards"].map("\n".join).map(text_id)).drop_duplicates("id")
 
 
-def _find_odd_ones(passages, topics, rng):
-    names = topics[topics["method"] == "sentences"].set_index("topic")["name"]
-    verses = passages[passages["sentences"].isin(names.index)]
+def _find_odd_ones(passages, topics, method, rng):
+    names = topics[topics["method"] == method].set_index("topic")["name"]
+    verses = passages[passages[method].isin(names.index)]
     rounds = []
     for topic, name in names.items():
-        inside = verses[verses["sentences"] == topic].groupby("song_id")["about"].agg(list)
-        outside = verses[verses["sentences"].map(names) != name]  # two topics can share a name
+        inside = verses[verses[method] == topic].groupby("song_id")["about"].agg(list)
+        outside = verses[verses[method].map(names) != name]  # two topics can share a name
         for _ in range(ROUNDS if len(inside) >= CARDS - 1 else 0):
             chosen = rng.sample(inside.index.tolist(), CARDS - 1)
             cards = [rng.choice(inside[song]) for song in chosen]
+            odd = rng.choice(outside["about"][~outside["song_id"].isin(chosen)].tolist())
             right = rng.randrange(CARDS)
-            cards.insert(
-                right, rng.choice(outside["about"][~outside["song_id"].isin(chosen)].tolist())
-            )
-            rounds.append({"game": "odd", "clue": name, "cards": cards, "right": right})
+            cards.insert(right, odd)
+            row = {"game": "odd", "method": method, "clue": name, "cards": cards, "right": right}
+            rounds.append(row)
     rng.shuffle(rounds)
     return rounds
 
@@ -99,55 +89,45 @@ def _telling(text):
     return set(re.findall(r"\w{3,}", text.lower())) - ENGLISH_STOP_WORDS
 
 
-def _ask(one):
-    cards = "\n".join(f"{n}. {card}" for n, card in enumerate(one["cards"], 1))
-    content = cards if one["game"] == "odd" else f"{one['clue']}\n\n{cards}"
+def ask_all(rounds):
+    """The question for each round."""
     form = record({"card": {"type": "integer", "enum": [*range(1, CARDS + 1)]}})
-    return question(one["id"], one["id"], INSTRUCTIONS[one["game"]] + FORM, content, form)
+    questions = []
+    for one in rounds.itertuples():
+        cards = "\n".join(f"{n}. {card}" for n, card in enumerate(one.cards, 1))
+        content = cards if one.game == "odd" else f"{one.clue}\n\n{cards}"
+        questions.append(question(one.id, one.id, INSTRUCTIONS[one.game] + FORM, content, form))
+    return questions
 
 
-def score_games(songs, passages, topics):
-    """How often each player was right. By luck it is a quarter of the time.
+def score_games(rounds):
+    """How often each model was right. By luck it is a quarter of the time.
 
-    The real share is most likely within `give or take` of that. Rounds with old topics don't count.
+    The real share is most likely within `give or take` of that.
     """
-    plays = _load_plays(make_rounds(songs, passages, topics))
-    right = plays.groupby(["game", "player"], sort=False)["right"]
-    table = right.agg(right="mean", rounds="size")
-    return table.assign(
-        **{"give or take": 1.96 * np.sqrt(table["right"] * (1 - table["right"]) / table["rounds"])}
-    )
+    right = _load_plays(rounds).groupby(["game", "model"], sort=False)["right"]
+    table = right.agg(rounds="size", right="mean")
+    spread = 1.96 * np.sqrt(table["right"] * (1 - table["right"]) / table["rounds"])
+    return table.assign(**{"give or take": spread})
 
 
-def score_each_topic(songs, passages, topics):
-    """How often all players together found the odd one out for each topic, the hardest first."""
-    plays = _load_plays(make_rounds(songs, passages, topics))
-    odd = plays[plays["game"] == "odd"].rename(columns={"clue": "topic"})
-    return odd.groupby("topic")["right"].agg(right="mean", rounds="size").sort_values("right")
+def score_topics_by_game(rounds):
+    """How often the models found the odd one out for each topic from the sentences, best first."""
+    plays = _load_plays(rounds[rounds["method"] == "sentences"]).rename(columns={"clue": "topic"})
+    table = plays.groupby("topic")["right"].agg(rounds="size", right="mean")
+    return table.sort_values("right", ascending=False)
 
 
 def _load_plays(rounds):
-    """One row for each round that someone played, and whether they were right."""
-    rounds = pd.DataFrame(rounds).rename(columns={"right": "card"})
-    fan = load_labels().assign(player="you")
-    answers = load_answers(JOB).dropna(subset="answer").rename(columns={"model": "player"})
-    answers = answers.merge(rounds[["id", "card"]])
-    answers["right"] = answers["answer"].str["card"] == answers["card"] + 1
-    plays = pd.concat([fan, answers])[["id", "player", "right"]]
-    return plays.merge(rounds, on="id").astype({"right": bool})
+    """One row for each round that a model played, and whether it was right."""
+    plays = load_answers(ask_all(rounds)).merge(rounds, on="id")
+    game = ("odd one out, topics by " + plays["method"]).fillna("which song is this")
+    return plays.assign(game=game, right=plays["answer"].str["card"] == plays["right"] + 1)
 
 
-def save_label(played):
-    labels = load_labels()
-    rows = labels[labels["id"] != played["id"]].to_dict("records")
-    LABELS.parent.mkdir(exist_ok=True)
-    pd.DataFrame([*rows, {name: played[name] for name in ("id", "right")}]).to_csv(
-        LABELS, index=False
-    )
-
-
-def load_labels():
-    """The rounds that the fan played, and whether each was right."""
-    if not LABELS.exists():
-        return pd.DataFrame(columns=["id", "right"])
-    return pd.read_csv(LABELS)
+def draw_game(rounds):
+    """Save the page for visitors as data/export/game.html."""
+    shown = rounds[rounds["method"].isna() | (rounds["method"] == "sentences")]
+    columns = ["game", "clue", "cards", "right"]
+    rows = shown[columns].assign(cards=shown["cards"].map(list)).to_dict("records")
+    draw(PAGE, rows, "game")

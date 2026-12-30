@@ -19,8 +19,6 @@ def build_passages(songs):
     table = pd.concat([whole, passages]).sort_values(["song_id", "passage"], ignore_index=True)
 
     said = read_descriptions(songs, passages)
-    if said.empty:
-        raise SystemExit("No answers yet. Put the files from Colab in data/answers/.")
     said = said[~said["quotes"]].drop_duplicates(["song_id", "passage"]).drop(columns="quotes")
     table = table.merge(said, how="left", on=["song_id", "passage"])
 

@@ -9,8 +9,7 @@ from made_up import make_corpus
 
 from stan import jobs, page
 from stan.jobs import MODELS
-from stan.meaning import passages
-from stan.quotes import ask, facts, label, links, picture, score
+from stan.quotes import ask, build, facts, links, picture, score
 from stan.sections import performers
 
 LINE = "crimson walrus juggles seventeen velvet hammers nightly beneath frozen chandeliers"
@@ -57,11 +56,8 @@ def made(tmp_path, monkeypatch):
     songs, lines, words = make_corpus(texts, about)
     words["ad_lib"] = words["text"].isin(["(walrus", "hour)"])
     words.to_parquet(tmp_path / "words.parquet")
-    lines.to_parquet(tmp_path / "lines.parquet")
-    for module in (links, performers, label, passages):
+    for module in (links, performers, build):
         monkeypatch.setattr(module, "PROCESSED", tmp_path)
-    monkeypatch.setattr(ask, "LABELS", tmp_path / "labels" / "quotes.csv")
-    monkeypatch.setattr(label, "LABELS", tmp_path / "labels" / "quotes.csv")
     monkeypatch.setattr(jobs, "JOBS", tmp_path / "jobs")
     monkeypatch.setattr(jobs, "ANSWERS", tmp_path / "answers")
     monkeypatch.setattr(score, "KNOWN", [{"newer": "new song", "older": "old song", "why": "So."}])
@@ -93,7 +89,6 @@ def test_a_line_counts_as_a_quote_even_if_he_twists_it(made):
         == quote["phrase"]
         == found.loc[("newest song", "new song", "quote"), "phrase"]
     )
-    assert quote["his"]
 
 
 def test_what_other_artists_say_too_is_not_a_quote(made):
@@ -119,69 +114,74 @@ def test_only_later_songs_can_name_a_song_or_an_album(made):
     ]
 
 
-def test_a_remix_is_the_same_song_and_a_guest_is_not_him(made, tmp_path):
+def test_a_remix_is_the_same_song(made):
     found = find(made)
     assert found.loc[("new remix", "old song", "quote"), "version"]
     assert not found.loc[("new song", "old song", "quote"), "version"]
+
+
+def test_links_are_found_once_and_a_guest_is_not_him(made, tmp_path, monkeypatch):
+    songs, lines, others = made
+    searches = []
+    monkeypatch.setattr(build, "load_others", lambda: searches.append(1) or others)
+    found = build.load_links(songs, lines).set_index(["newer", "older", "kind"])
+    assert found.loc[("new song", "old song", "quote"), "his"]
     assert not found.loc[("new duet", "old duet", "quote"), "his"]
     sections = {"song_id": ["old duet", "new duet"], "first_line": 13, "last_line": 13}
     people = {"performers": [["Eminem"], ["Eminem", "Proof"]]}
     pd.DataFrame(sections | people).to_parquet(tmp_path / "sections.parquet")
-    assert find(made).loc[("new duet", "old duet", "quote"), "his"]
+    again = build.load_links(songs, lines)
+    assert again.set_index(["newer", "older", "kind"]).loc[("new duet", "old duet", "quote"), "his"]
+    assert again.attrs["luck"] > 0
+    assert len(searches) == 1
 
 
 def answer(questions, model, given, name):
     rows = [
         {key: asked[key] for key in ("id", "text_id", "key")}
-        | {"job": ask.JOB, "model": model, "answer": given, "problem": None, "time": 0}
+        | {"job": "quotes", "model": model, "answer": given, "problem": None, "time": 0}
         for asked in questions
     ]
     jobs.ANSWERS.mkdir(exist_ok=True)
     (jobs.ANSWERS / name).write_text("".join(json.dumps(row) + "\n" for row in rows))
 
 
-def test_the_models_see_both_passages_and_the_fan_has_the_last_word(made):
+def test_the_models_see_both_passages_and_have_to_agree(made):
     songs, lines, _ = made
     table = find(made).reset_index()
     questions = ask.ask_all(table, songs, lines)
-    jobs.save_job(ask.JOB, questions)
     content = {asked["id"]: asked["messages"][1]["content"] for asked in questions}
     quote = content["new song + old song + quote"]
     assert quote.startswith("Newer song: New Song (2013)\n") and TWISTED in quote and LINE in quote
     assert "Older song: Walrus Hour (1999)\n" in quote
     assert content["new song + Golden Years + album"].endswith("Golden Years (1999)")
     assert content["newest song + old song + title"].endswith("Walrus Hour (1999)")
-    assert not any("remix" in id or "duet" in id for id in content)
+    assert not any("remix" in id for id in content)
 
-    assert ask.add_answers(table, songs, lines)["means_it"].isna().all()
+    lyrics = lines.groupby("song_id")["text"].agg("\n".join)
+
+    def read():
+        said = ask.add_answers(table, songs, lines, lyrics)
+        said = said.set_index(["newer", "older", "kind"])
+        return said.loc[("new song", "old song", "quote")]
+
+    assert not read()["answered"] and not read()["means_it"]
     quoting = {"judged": "callback", "tone": "proud", "why": f"He says {LINE} again."}
     answer(questions, MODELS[0], quoting, "one.jsonl")
-    fair = {"judged": "habit", "tone": "neither", "why": "He likes odd animals."}
+    assert read()["answered"] and read()["means_it"]
+    assert pd.isna(read()["why"])  # it quotes the lyrics
+    fair = {"judged": "callback", "tone": "neither", "why": "He likes odd animals."}
     answer(questions, MODELS[1], fair, "two.jsonl")
-    said = ask.add_answers(table, songs, lines).set_index(ask.LINK)
-    first = "new song", "old song", "quote"
-    assert said.loc[first, "why"] == "He likes odd animals."
-    assert said.loc[first, "means_it"] == False  # noqa: E712
-
-    shown = label.choose_links(said.reset_index(), songs)
-    one = next(link for link in shown if tuple(link[name] for name in ask.LINK) == first)
-    assert one["answer"] is None
-    marked = [word for part in one["passages"][0] for line in part for word, lit in line if lit]
-    assert marked == SHARED
-    label.save_label({**json.loads(json.dumps(one)), "answer": "no"})
-    label.save_label({**json.loads(json.dumps(one)), "answer": "new"})
-    said = ask.add_answers(table, songs, lines)
-    assert said.set_index(ask.LINK).loc[first, "means_it"] == True  # noqa: E712
-    by_hand = score.score_by_hand(said)
-    assert by_hand["checked"].sum() == 1
-    assert by_hand.iloc[0][["he means it", "new to the fan", "models agree"]].tolist() == [1, 1, 0]
+    assert read()["means_it"] and read()["why"] == "He likes odd animals."
+    answer(questions, MODELS[1], fair | {"judged": "habit"}, "two.jsonl")
+    assert read()["answered"] and not read()["means_it"]
 
 
 def test_the_checks_know_what_was_found_and_what_luck_can_do(made, monkeypatch):
     songs, lines, others = made
     table = find(made).reset_index()
-    known = score.score_known(table, songs)
-    assert known["bits"].notna().tolist() == [True]
+    known = score.score_known(table.assign(answered=True, means_it=True), songs)
+    assert known.iloc[0].tolist() == ["New Song", "Walrus Hour", "65 bits", True]
     monkeypatch.setattr(score, "RAPPERS", ["Nas"])
     assert score.score_luck(table, lines, others) == 0
     borrowed = pd.DataFrame({"artist": ["Nas"], "words": [LINE.split()]})
@@ -190,8 +190,11 @@ def test_the_checks_know_what_was_found_and_what_luck_can_do(made, monkeypatch):
 
 @pytest.mark.filterwarnings("ignore:Polyfit may be poorly conditioned")  # there are three dates
 def test_the_picture_and_the_facts_only_have_what_he_means(made, monkeypatch, tmp_path):
-    songs, lines, _ = made
-    table = find(made).reset_index().assign(tone="proud", why="He is proud of it.", means_it=True)
+    songs, lines, others = made
+    monkeypatch.setattr(build, "load_others", lambda: others)
+    table = build.load_links(songs, lines)
+    table = table.assign(tone="proud", why="He is proud of it.", means_it=True)
+    everything = table.copy()
     table.loc[table["newer"] == "newest song", "means_it"] = False
     web = picture.collect(table, songs, lines)
     pairs = [
@@ -204,17 +207,18 @@ def test_the_picture_and_the_facts_only_have_what_he_means(made, monkeypatch, tm
     monkeypatch.setattr(picture, "KNOWN", [missed])
     assert len(picture.collect(table, songs, lines)["links"]) == 2
     monkeypatch.setattr(page, "EXPORT", tmp_path)
-    monkeypatch.setattr(page, "ROOT", tmp_path)
     picture.draw_quotes(table, songs, lines)
     drawn = (tmp_path / "quotes.html").read_text()
     assert "He is proud of it." in drawn and "walrus juggles" not in drawn
 
-    assert facts.most_quoted(table, songs).to_dict() == {"Walrus Hour": 1}
-    assert facts.named_albums(table).loc["Golden Years", ["proud", "times"]].tolist() == [1, 1]
+    assert facts.most_quoted(table, songs).to_numpy().tolist() == [["Walrus Hour", 1]]
+    named = facts.named_albums(table)
+    assert named[["album", "named in", "proud"]].to_numpy().tolist() == [["Golden Years", 1, 1]]
     assert facts.rewritten(table, songs)["newer"].tolist() == ["New Remix"]
-    assert facts.lasting_phrases(table.assign(means_it=False), songs) == []
-    assert facts.lasting_phrases(table.assign(means_it=True), songs) == [
-        ["Walrus Hour", "New Song", "Newest Song"]
-    ]
-    change = facts.quotes_over_time(table, songs, lines)
-    assert change["value"].notna().all()
+    assert facts.lasting_phrases(table, songs).empty
+    phrases = facts.lasting_phrases(everything, songs)["songs with the same phrase"].tolist()
+    assert phrases == ["Walrus Hour, New Song, Newest Song"]
+    by_album, change = facts.quotes_by_album(table, songs, lines)
+    # The songs with a guest are left out, because nobody knows who raps what.
+    assert by_album["album"].tolist() == ["Another One"]
+    assert change["more in ten years"].notna().all()

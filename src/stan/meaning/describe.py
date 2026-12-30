@@ -5,15 +5,13 @@ own words, so unlike the lyrics they can be published, as long as they don't quo
 """
 
 import hashlib
-import re
 
 import pandas as pd
 
-from stan.jobs import MODELS, load_answers, question, record
+from stan.jobs import load_answers, question, record
 from stan.meaning.passages import load_lyrics
+from stan.text import long_runs
 
-JOB = "describe"
-QUOTE = 5  # a sentence may have this many words in a row from the lyrics
 MOODS = "angry cocky joking menacing sad sorry loving determined thoughtful".split()
 STORIES = ["his life", "made up", "neither"]
 
@@ -55,20 +53,20 @@ Answer with JSON only, in this form:
 """
 
 
+def ask_all(songs, passages):
+    """The question about each song with lyrics."""
+    texts = passages.groupby("song_id")["text"].agg(list)
+    songs = songs[songs["song_id"].isin(texts.index)]
+    return [ask(song, texts[song.song_id]) for song in songs.itertuples()]
+
+
 def ask(song, texts):
     """The question about one song, given the text of each of its passages."""
-    content = _show(song, texts)
-    return question(song.song_id, _text_id(content), INSTRUCTIONS, content, _answer_form(texts))
-
-
-def _show(song, texts):
     parts = [f"Performers: {', '.join(song.performers)}"]
     parts += [f"Passage {n}\n{text}" for n, text in enumerate(texts, 1)]
-    return "\n\n".join(parts)
-
-
-def _text_id(content):
-    return hashlib.sha256(content.encode()).hexdigest()[:8]
+    content = "\n\n".join(parts)
+    text_id = hashlib.sha256(content.encode()).hexdigest()[:8]
+    return question(song.song_id, text_id, INSTRUCTIONS, content, _answer_form(texts))
 
 
 def _answer_form(texts):
@@ -89,31 +87,17 @@ def read_descriptions(songs, passages):
     """What each model said about every passage, the most trusted model first.
 
     Passage 0 stands for the whole song. `quotes` says whether a sentence repeats the lyrics.
-    Answers about an older text of a song are left out.
     """
-    texts = passages.groupby("song_id")["text"].agg(list)
-    songs = songs[songs["song_id"].isin(texts.index)].set_index("song_id", drop=False)
-    current = {
-        song.song_id: _text_id(_show(song, texts[song.song_id])) for song in songs.itertuples()
-    }
     lyrics = load_lyrics()
     rows = []
-    for given in load_answers(JOB).dropna(subset="answer").itertuples():
-        if given.text_id == current.get(given.id):
-            runs = long_runs(lyrics[given.id])
-            whole = {name: given.answer[name] for name in ("about", "theme")}
-            for number, said in {"0": whole, **given.answer["passages"]}.items():
-                names = {"model": given.model, "song_id": given.id, "passage": int(number)}
-                # Without anyone who is named twice, or whose name is empty.
-                people = [name for name in dict.fromkeys(said.get("people", [])) if name]
-                quotes = not runs.isdisjoint(long_runs(said["about"]))
-                rows.append(names | said | {"people": people, "quotes": quotes})
+    for given in load_answers(ask_all(songs, passages)).itertuples():
+        runs = long_runs(lyrics[given.id])
+        whole = {name: given.answer[name] for name in ("about", "theme")}
+        for number, said in {"0": whole, **given.answer["passages"]}.items():
+            names = {"model": given.model, "song_id": given.id, "passage": int(number)}
+            # Without anyone who is named twice, or whose name is empty.
+            people = [name for name in dict.fromkeys(said.get("people", [])) if name]
+            quotes = not runs.isdisjoint(long_runs(said["about"]))
+            rows.append(names | said | {"people": people, "quotes": quotes})
     columns = ["model", "song_id", "passage", "about", "theme", "people", "mood", "story", "quotes"]
-    table = pd.DataFrame(rows, columns=columns)
-    return table.sort_values("model", key=lambda names: names.map(MODELS.index), kind="stable")
-
-
-def long_runs(text):
-    """Every run of words in a text that is too long to repeat."""
-    words = re.findall(r"\w+", re.sub(r"['’]", "", text.lower()))
-    return {tuple(words[n : n + QUOTE + 1]) for n in range(len(words) - QUOTE)}
+    return pd.DataFrame(rows, columns=columns)

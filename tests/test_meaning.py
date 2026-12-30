@@ -21,7 +21,7 @@ from stan.ir.index import build_index
 from stan.ir.meaning import build_meaning, check_meaning
 from stan.ir.search import Search
 from stan.jobs import MODELS
-from stan.meaning import describe, game, label, map, pairs, passages, score, topics
+from stan.meaning import describe, game, map, pairs, passages, score, topics
 from stan.meaning import songs as closeness
 from stan.meaning.build import build_passages
 from stan.sections import performers
@@ -57,13 +57,9 @@ def made(tmp_path_factory):
         for module in (passages, performers, topics, closeness):
             patch.setattr(module, "PROCESSED", folder)
         patch.setattr(page, "EXPORT", folder / "export")
-        patch.setattr(page, "ROOT", folder)
         for module in (jobs, vectors):
             patch.setattr(module, "JOBS", folder / "jobs")
             patch.setattr(module, "ANSWERS", folder / "answers")
-        patch.setattr(label, "LABELS", folder / "labels" / "passages.csv")
-        patch.setattr(pairs, "LABELS", folder / "labels" / "pairs.csv")
-        patch.setattr(game, "LABELS", folder / "labels" / "game.csv")
         patch.setattr(game, "PLAYS", pd.DataFrame({"song_id": [*texts], "listeners": range(24)}))
         patch.setattr(pairs, "FAR", 0.25)  # all six songs with the same words
         same = {name: [id for id in texts if subject_of(id) == name] for name in SUBJECTS.values()}
@@ -84,7 +80,6 @@ def answer_questions(songs, cut):
     is about."""
     texts = cut.groupby("song_id")["text"].agg(list)
     questions = [describe.ask(song, texts[song.song_id]) for song in songs.itertuples()]
-    jobs.save_job(describe.JOB, questions)
     numbers = {name: 4 + n for n, name in enumerate(dict.fromkeys(SUBJECTS.values()))}
     sentences = {}
     for model in MODELS:
@@ -107,7 +102,7 @@ def answer_questions(songs, cut):
     return sentences
 
 
-def answer_row(asked, model, given, job=describe.JOB):
+def answer_row(asked, model, given, job="describe"):
     names = {name: asked[name] for name in ("id", "text_id", "key")}
     return names | {"job": job, "model": model, "answer": given, "problem": None, "time": 0}
 
@@ -206,12 +201,6 @@ def test_answers_about_older_lyrics_are_left_out(made):
     cut.loc[cut["song_id"] == QUOTED, "text"] += " again"
     said = describe.read_descriptions(made.songs, cut)
     assert set(made.songs["song_id"]) - set(said["song_id"]) == {QUOTED}
-
-
-def test_nothing_can_be_built_before_there_are_answers(made, monkeypatch, tmp_path):
-    monkeypatch.setattr(jobs, "ANSWERS", tmp_path)
-    with pytest.raises(SystemExit, match="No answers yet"):
-        build_passages(made.songs)
 
 
 # Vectors
@@ -331,42 +320,6 @@ def test_the_scores_cover_both_models_and_all_methods(made):
     assert table.loc["sentences", "reruns agree"] > 0.5
 
 
-def test_verses_can_be_labeled_by_hand(made):
-    verses = label.choose_verses(made.songs, made.passages)
-    assert len(verses) == label.COUNT
-    assert not any(verse["saved"] for verse in verses)
-    # With another song, the rest stay in the same order.
-    others = [verse["text"] for verse in verses if verse["song_id"] != QUOTED]
-    before = made.passages[made.passages["song_id"] != QUOTED]
-    earlier = [verse["text"] for verse in label.choose_verses(made.songs, before)]
-    assert earlier[: len(others)] == others
-    # Which model comes first says nothing.
-    first = {v["descriptions"][0]["model"] for v in verses if len(v["descriptions"]) == 2}
-    assert first == set(MODELS)
-
-    his = made.passages.dropna(subset=topics.METHODS)
-    for n, verse in enumerate(verses[: score.ENOUGH]):
-        verse["theme"] = subject_of(verse["song_id"]).title()
-        for said in verse["descriptions"]:
-            said["wrong"] = ["about", "mood"] if said["model"] == MODELS[1] else []
-        if n == score.ENOUGH - 1:  # a few verses don't say much about the topics
-            assert score.score_topics(his, made.topics)["like by hand"].isna().all()
-        label.save_label(json.loads(json.dumps(verse)))
-    label.save_label(
-        verses[0] | {"theme": "changed", "descriptions": verses[0]["descriptions"][:1]}
-    )
-    label.save_label(verses[0])
-    assert not label.load_labels().duplicated([*label.PLACE, "model"]).any()
-    again = label.choose_verses(made.songs, made.passages)
-    assert again == [verse | {"saved": n < score.ENOUGH} for n, verse in enumerate(verses)]
-
-    right = score.score_by_hand(made.songs, made.passages)
-    assert right.loc[MODELS[0], label.PARTS].tolist() == [1, 1, 1, 1, 1]
-    assert right.loc[MODELS[1], label.PARTS].tolist() == [0, 1, 0, 1, 1]
-    table = score.score_topics(his, made.topics)
-    assert table.loc["sentences", "like by hand"] > table.loc["lyrics", "like by hand"] > 0
-
-
 # The map
 
 
@@ -405,67 +358,59 @@ def test_names_with_other_capitals_light_up_together(made):
 
 def test_pairs_share_a_subject_but_not_the_words(made):
     found = pairs.find_pairs(made.songs, made.passages)
-    assert len(found)
-    for pair in found.itertuples():
+    alike = found.dropna(subset="meaning")
+    assert len(alike)
+    for pair in alike.itertuples():
         assert {pair.one.split()[0], pair.other.split()[0]} == {"wave", "fish"}
+    # The models also get random pairs to compare with, and none of them twice.
+    assert found["meaning"].isna().sum() == pairs.RANDOM
+    assert not found.duplicated(["one", "other"]).any()
 
 
-def test_pairs_get_a_sentence_that_does_not_quote(made):
+def test_pairs_get_a_sentence_that_does_not_quote_and_both_models_have_to_agree(made):
     found = pairs.find_pairs(made.songs, made.passages)
-    asked = pairs.add_answers(found, made.passages)
-    assert asked["shared"].isna().all()
-    path = jobs.JOBS / "pairs.jsonl"
-    questions = [json.loads(line) for line in path.read_text().splitlines()]
-    assert len(questions) == len(found)
+    lyrics = made.lines.groupby("song_id")["text"].agg("\n".join)
+    questions = pairs.ask_all(found, made.passages)
     text = questions[0]["messages"][1]["content"]
     assert text.startswith("Song A\nHe thinks of the sea in part 0 of ")
     assert text.count("He thinks of the sea") == 2 * 9
+    assert pairs.add_answers(found, made.passages, lyrics).empty
 
-    quote = "Both say " + made.lines.set_index("song_id")["text"][found["one"][0]].iloc[0]
-    sentences = [quote, "Both are about the sea."]
-    for model, sentence in zip(MODELS, sentences, strict=True):
+    quote = "Both say " + lyrics[found["one"][0]].splitlines()[0]
+    kinds = found["meaning"].notna()
+    for model, close in zip(MODELS, (kinds, [True] * len(found)), strict=True):
         rows = [
-            answer_row(q, model, {"shared": sentence, "close": model == MODELS[1]}, "pairs")
-            for q in questions[:1]
+            answer_row(
+                asked, model, {"shared": "Both are about the sea.", "close": bool(one)}, "pairs"
+            )
+            for asked, one in zip(questions, close, strict=True)
         ]
+        if model == MODELS[0]:
+            rows[0]["answer"]["shared"] = quote
         write_rows(f"{model} on pairs.jsonl", rows)
-    answered = pairs.add_answers(found, made.passages)
-    assert answered["shared"].dropna().tolist() == ["Both are about the sea."]
-    assert answered["close"].dropna().tolist() == [True]
-
-
-def test_the_quiz_mixes_in_random_pairs_and_can_be_stopped(made, monkeypatch, capsys):
-    found = pairs.find_pairs(made.songs, made.passages)
-    replies = iter(["y", "", "N", "what?", "q"])
-    monkeypatch.setattr("builtins.input", lambda text: next(replies))
-    pairs.quiz(found, made.songs, made.passages)
-    assert pairs.load_labels()["alike"].tolist() == [True, False]
-
-    asked = []
-    monkeypatch.setattr("builtins.input", lambda text: asked.append(text) or "y")
-    pairs.quiz(found, made.songs, made.passages)
-    count = min(len(found), pairs.QUIZ)
-    assert len(asked) == 2 * count - 2
-    assert not pairs.load_labels().duplicated(["one", "other"]).any()
-    table = pairs.score_quiz(pairs.add_answers(found, made.passages))
-    assert table.loc["random", "pairs"] == count
-    assert table["pairs"].sum() == 2 * count
+    answered = pairs.add_answers(found, made.passages, lyrics)
+    assert set(answered["shared"]) == {"Both are about the sea."}
+    assert answered["close"].tolist() == kinds.tolist()
+    table = pairs.score_pairs(answered)["belong together"]
+    assert table.to_dict() == {"found by meaning": 1, "random": 0}
 
 
 # Games
 
 
 def test_the_odd_one_comes_from_another_topic_and_no_song_is_in_a_round_twice(made):
-    rounds = game.make_rounds(made.songs, made.passages, made.topics)
-    assert rounds == game.make_rounds(made.songs, made.passages, made.topics)
-    odd = [one for one in rounds if one["game"] == "odd"]
-    assert len(odd) == game.ROUNDS * (made.topics["method"] == "sentences").sum()
-    for one in odd:
-        songs = [re.search(r"of (\w+ \d)", card)[1] for card in one["cards"]]
+    tables = made.songs, made.passages, made.topics
+    rounds = game.make_rounds(*tables)
+    pd.testing.assert_frame_equal(rounds, game.make_rounds(*tables))
+    odd = rounds[rounds["game"] == "odd"]
+    for method, topics_found in made.topics.groupby("method"):
+        assert (odd["method"] == method).sum() <= game.ROUNDS * len(topics_found)
+    for one in odd[odd["method"] == "sentences"].itertuples():
+        songs = [re.search(r"of (\w+ \d)", card)[1] for card in one.cards]
         assert len(set(songs)) == game.CARDS
-        others = songs[: one["right"]] + songs[one["right"] + 1 :]
-        assert {subject_of(song) for song in others} == {one["clue"]}
-        assert subject_of(songs[one["right"]]) != one["clue"]
+        others = songs[: one.right] + songs[one.right + 1 :]
+        assert {subject_of(song) for song in others} == {one.clue}
+        assert subject_of(songs[one.right]) != one.clue
 
 
 def test_a_description_never_has_a_word_of_the_title(made, monkeypatch):
@@ -483,39 +428,34 @@ def test_a_description_never_has_a_word_of_the_title(made, monkeypatch):
         assert set(one["cards"]) <= set(title.iloc[-10:])
 
 
-def test_the_fan_and_the_models_play_the_same_rounds(made, monkeypatch):
-    tables = made.songs, made.passages, made.topics
-    shown = {}
-
-    def serve(html, load, save):
-        rounds = shown["rounds"] = load()
-        for n, one in enumerate(rounds):
-            save({"id": one["id"], "right": n % 2 == 0})
-        save({"id": rounds[0]["id"], "right": False})  # the last answer counts
-
-    monkeypatch.setattr(game, "serve", serve)
-    game.play(*tables)
-    assert all(one["saved"] is None for one in shown["rounds"])
-    path = jobs.JOBS / "game.jsonl"
-    questions = [json.loads(line) for line in path.read_text().splitlines()]
-    rounds = {one["id"]: one for one in shown["rounds"]}
-    assert {asked["id"] for asked in questions} == set(rounds)
-    given = [{"card": rounds[asked["id"]]["right"] + 1} for asked in questions]
+def test_the_models_play_and_the_page_has_no_lyrics(made):
+    songs = made.songs.assign(title=[f"Tune {n}" for n in "abcdefghijklmnopqrstuvwx"])
+    rounds = game.make_rounds(songs, made.passages, made.topics)
+    questions = game.ask_all(rounds)
+    assert questions[0]["messages"][1]["content"].startswith("1. He thinks of ")
+    cards = zip(rounds["right"] + 1, rounds["right"] == 0, strict=True)
     rows = [
-        answer_row(*row, "game") for row in zip(questions, [MODELS[0]] * 99, given, strict=False)
+        answer_row(asked, model, {"card": right if model == MODELS[0] else 1}, "game")
+        for asked, (right, _) in zip(questions, cards, strict=True)
+        for model in MODELS
     ]
     write_rows("game.jsonl", rows)
 
-    table = game.score_games(*tables)["right"]
-    assert table["odd", MODELS[0]] == 1
-    assert table["odd", "you"] == pytest.approx(
-        (len(rounds) // 2 - 1 + len(rounds) % 2) / len(rounds)
-    )
-    by_topic = game.score_each_topic(*tables)
+    table = game.score_games(rounds)["right"]
+    names = {f"odd one out, topics by {method}" for method in topics.METHODS}
+    assert set(table.index.get_level_values("game")) == names | {"which song is this"}
+    assert (table.xs(MODELS[0], level="model") == 1).all()
+    share = (rounds["right"] == 0).groupby(rounds["game"]).mean()
+    assert table["which song is this", MODELS[1]] == pytest.approx(share["song"])
+    by_topic = game.score_topics_by_game(rounds)
     assert set(by_topic.index) == set(SUBJECTS.values())
-    assert by_topic["rounds"].sum() == 2 * len(rounds)
+
+    game.draw_game(rounds)
     drawn = (made.folder / "export" / "game.html").read_text()
     assert not set(re.findall(r"\w+", drawn)) & set(made.words["text"])
+    # Visitors only get the topics that we show.
+    shown = rounds["method"].isna() | (rounds["method"] == "sentences")
+    assert drawn.count('"game":') == shown.sum()
 
 
 # Search

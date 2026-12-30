@@ -19,12 +19,11 @@ CLEAR = 1.3  # how much better a tempo has to fit than the next one, without a s
 SAME = 0.02  # two tempos may differ this much
 
 
-def add_tempo(speed, lines, words):
+def add_tempo(speed, tempos):
     """Add the tempo of each song where we can trust it, and the syllables per beat.
 
     We trust it if AcousticBrainz agrees, or if ours is clear and AcousticBrainz has none.
     """
-    tempos = find_tempos(lines, words)
     alone = tempos["theirs"].isna() & (tempos["clear"] >= CLEAR)
     tempo = tempos["ours"].where(alone | agree(tempos["ours"], tempos["theirs"]))
     speed = speed.assign(tempo=speed["song_id"].map(tempo))

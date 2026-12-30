@@ -30,4 +30,4 @@ def score_tempos(tempos):
     ours, theirs = (tempos.dropna(subset="theirs")[name] for name in ("ours", "theirs"))
     shuffled = (theirs.sample(frac=1, random_state=seed).set_axis(ours.index) for seed in range(20))
     luck = np.mean([agree(ours, other).mean() for other in shuffled])
-    return {"songs": len(ours), "agree": agree(ours, theirs).mean(), "luck": luck}
+    return {"songs": len(ours), "the same": agree(ours, theirs).mean(), "by luck": luck}

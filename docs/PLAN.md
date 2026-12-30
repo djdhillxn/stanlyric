@@ -1,14 +1,13 @@
 # Stan: project plan
 
-Version 9, 2026-12-30. The code for phases 0 to 5 is done, and so is a lyric search for the
-portfolio. One Colab run answers the questions of phases 2 and 4 together. The details of phase 5
-are in [PHASE5.md](PHASE5.md). The voice is shelved, because it costs money. Its plan is in
-[VOICE.md](VOICE.md).
+Version 10, 2026-12-30. The code for phases 0 to 5 is done, and so is a lyric search for the
+portfolio. One Colab run brings all the answers that they need. After that, nothing waits for
+anyone: no lists to fill in, and nothing to check by hand. The voice, the fan beliefs and checking
+by hand are [on the shelf](shelf/README.md).
 
 Stan is a data-driven story of Eminem's lyrics from 1996 to 2026. It is built on a new
 Eminem-only dataset and tracks what he raps about, how he raps it, and who he raps with over
-time. Every method is scored against fan beliefs that we write down before seeing any results.
-It ends as a scrollytelling website with Spotify-Wrapped-style cards.
+time. It ends as a scrollytelling website with Spotify-Wrapped-style cards.
 
 It is a fan project first. The checks only need to be good enough to keep the story honest.
 
@@ -25,22 +24,14 @@ machine? Every chapter is one kind of evidence:
 | What he says | What does each self talk about, and when does each one show up? | Topic models, LLM labels, clustering | A river of themes from 1996 to 2026, with life events |
 | Who he talks about | Who is on his mind: Kim, Hailie, his mother, Proof, Dre? | Name finding, networks | A timeline with one lane per person |
 | How he builds a verse | Does Slim rhyme differently from Marshall? | Rhyme by sound, speed, vocabulary, flow | A verse you can see and play |
-| How he sounds ([shelved](VOICE.md)) | Can you hear who is talking? | Speech processing: timing, pitch, vowels, voice ID | A voice map, where every verse is a dot placed by its sound |
-| The verdict | Do the clues agree? | A classifier, a model that dates verses, the fan scorecard | A police line-up of his three selves |
+| How he sounds ([shelved](shelf/VOICE.md)) | Can you hear who is talking? | Speech processing: timing, pitch, vowels, voice ID | A voice map, where every verse is a dot placed by its sound |
+| The verdict | Do the clues agree? | A classifier, and a model that dates verses | A police line-up of his three selves |
 
 The ending is *The Death of Slim Shady* (2024). We give its Slim verses to a model that guesses
 when a verse was made. Is this the old Slim, or a 51-year-old doing an impression of him?
 
 The story works whichever way the data falls. If the three separate cleanly, we show how fans
 can tell. If they don't, Slim was one man in a costume all along.
-
-### What fans believe
-
-A second question runs through every chapter: can a machine rediscover what fans believe, and
-catch where they are wrong? The [30 beliefs](fan_priors.md) are written down before any trend is
-measured, each with its own test. Every method gets a scorecard: confirmed, contradicted or not
-detected. Any surprise gets a close reading. Writing the list first is what makes "the machine
-rediscovered it" an honest claim.
 
 ### What earlier studies found
 
@@ -84,7 +75,6 @@ when one arrives.
 | MusicBrainz | Track lists, first-release dates, credits, recording codes, links to official players | Open API, 1 request per second | In use |
 | Wikipedia | Confirms which songs count; guests, producers and writers MusicBrainz lacks; most life events; the subject of 58 songs; singles, chart peaks and US sales awards | Open API | In use |
 | CMU Pronouncing Dictionary | How words sound | Open data | In use |
-| Labeling by hand | Who raps which verse, what 100 verses are about, fan beliefs | A few hours | Pages ready, labels next |
 | ListenBrainz | Play counts | Public domain. It asks for a free key now, so the counts of 2026-12-30 are saved | In use |
 | AcousticBrainz | Tempo of 380 songs | Public domain. It closed in 2022, so the numbers are saved | In use |
 | Genius official API | Samples, page views, fan and artist annotations | Free token | Phase 8, needs the token |
@@ -102,26 +92,24 @@ Not used:
 - **The basic unit is a section** (a verse or hook) **plus who performs it.** Results roll up to
   song, album, year and era. This keeps guest verses and sung hooks out of "Eminem's themes" and
   makes solo-versus-guest comparisons possible.
-- **Who raps what:** an LLM proposes sections and performers from the lyrics and credits. Pauses
-  in the timing don't line up with new stanzas, so the models don't see it. Songs labeled by hand,
-  and the 27 songs where some version of the lyrics names the performers, show how often the
-  models are wrong at each level of doubt. The labeling page then lists only the songs needed to
-  get 98% of lines right.
+- **Who raps what:** two LLMs split every song into sections and say who performs each one, from the
+  lyrics and the credits. We go with the one that we trust most. In 27 songs, some version of the
+  lyrics prints the names. The models don't get to see those, so they show how often each model is
+  right.
 - **One version per song:** the explicit album version, dated by first official release. We
   compare LRCLIB's versions, keep the text they agree on, and reject any whose timestamps don't
   fit the song's length. That text is the only source of the words. Times are matched onto it,
   because some of the timing files are censored.
-- **Hand work survives small fixes.** When a lyric is corrected, labels and answers move to the
-  new text if at least 95% of the words still match.
 - **Lyrics stay local.** They are ignored by Git, with a pre-commit check as a backstop. The one
-  exception is a private Colab session, where the models read them. Those notebooks are committed
-  without outputs. The site shows only derived numbers, our own sentences and short quotes. Vectors
-  of the lyrics stay private too, because [they can be turned back into text][inversion].
+  exception is the `stan` folder in your own Google Drive, which takes them to a private Colab
+  session and back. The notebook is committed without outputs. The site shows only derived numbers,
+  our own sentences and short quotes. Vectors of the lyrics stay private too, because
+  [they can be turned back into text][inversion].
 - **The lyric search** finds a song from a few remembered words. It scores words, and pairs of
   neighboring words, with BM25. The portfolio page runs it in the browser from one file. The lyrics
   can't be read back from that file: it places words in blocks of about eight lines, and shows at
   most three words in a row. Phase 4 adds finding songs by what they are about.
-- **Storage:** DuckDB and Parquet, with raw API responses cached.
+- **Storage:** Parquet files, with raw API responses cached.
 
 ### Limits to keep in mind
 
@@ -178,50 +166,41 @@ Sizes are guesses, in working sessions.
 |---|---|---|---|---|
 | 0 | **Reset** | Repo archived, renamed and set up | 1 | Done 2026-12-24, except for the new name on GitHub |
 | 1 | **Collect** | At least 95% of album songs have lyrics and timing | 2–3 | Done 2026-12-24: 100% have lyrics, 98.2% have timing |
-| 2 | **Structure** | Every song is split into sections, and 98% of lines name the right performers | 2 | Code done. Next: the three steps below |
-| 3 | **Solid ground** | Every word has its sounds, skits and song facts are in, and hand work survives small fixes | 1–2 | Done 2026-12-27 |
-| 4 | **What the songs are about** | Every verse has a plain sentence, we know which way of finding topics works best, and the map, the pairs and the search by meaning are ready | 2–3 | Code done 2026-12-29. Next: the steps below |
-| 5 | **[Quotes, speed, the crowd and a game](PHASE5.md)** | Each of the four has passed its checks and has its picture | 5–6 | Code done 2026-12-30. Next: [what is left](PHASE5.md#what-is-left) |
-| 6 | **His themes over time** | The river of themes, the cast and the songs that changed him are drawn; first scorecard | 2–3 | Needs phases 2 and 4 and the locked beliefs |
-| 7 | **How he builds a verse** | Rhyme, vocabulary and swearing are measured, and checked against earlier studies | 2 | Needs phase 2 and the locked beliefs |
+| 2 | **Structure** | Every song is split into sections that name who performs them | 2 | Code done. Next: the Colab run |
+| 3 | **Solid ground** | Every word has its sounds, and skits and song facts are in | 1–2 | Done 2026-12-27 |
+| 4 | **What the songs are about** | Every verse has a plain sentence, we know which way of finding topics works best, and the map, the pairs and the search by meaning are ready | 2–3 | Code done 2026-12-29. Next: the Colab run |
+| 5 | **[Quotes, speed, the crowd and a game](PHASE5.md)** | Each of the four has passed its checks and has its picture | 5–6 | Code done 2026-12-30. Next: the Colab run |
+| 6 | **His themes over time** | The river of themes, the cast and the songs that changed him are drawn | 2–3 | Needs the Colab run |
+| 7 | **How he builds a verse** | Rhyme, vocabulary and swearing are measured, and checked against earlier studies | 2 | Needs the Colab run |
 | 8 | **Personas and collaborations** | Slim, Marshall or Eminem for every verse, and who he makes music with | 2 | Needs phase 6 |
-| 9 | **The verdict** | The clues are put together, and the scorecard is complete | 1–2 | |
+| 9 | **The verdict** | The clues are put together | 1–2 | |
 | 10 | **The site** | Live in the portfolio | 3–5 | |
 
 - **From phase 4 on, every phase ends with a rough version of its main picture.** That way we
   judge the storytelling as we go.
 - **We plan one phase, build it, then plan the next.** [IDEAS.md](IDEAS.md) has more to pick from.
 
-### Phase 2: what is left
+### The Colab run
 
-1. Label the 28 trial songs by hand, about 100 verses.
-2. Run the Colab notebook, together with phase 4. It asks Gemma and then Qwen about all 429 songs.
-3. Check the songs that the labeling page lists. In simulations that took between 69 and 217 of
-   the 277 songs that would be left, depending on how good the models are.
+`python -m stan send` puts the questions in your Google Drive and opens the notebook. One **Run
+all** there does everything: Gemma and Qwen answer the questions, two smaller models make the
+vectors, our own code finds the topics and the pairs, and Gemma and Qwen answer what follows from
+those. `python -m stan get` then builds every table and picture, and one page that shows all of it.
 
 ### Phase 4: what the songs are about
 
-These are ideas 1 to 5 from [IDEAS.md](IDEAS.md). The code is done, and tested with made-up answers.
-The Colab run brings the real ones.
+These are ideas 1 to 5 from [IDEAS.md](IDEAS.md).
 
 | Idea | How it works |
 |---|---|
 | **A plain sentence for every verse** | The songs are cut into 4,320 passages of about eight lines. For each one, Gemma and Qwen write a sentence, and give its theme, its mood, the people in it, and whether the story is true or made up |
-| **Topic modeling, four ways** | NMF on the words, UMAP and HDBSCAN on the lyrics, and the same on the sentences. The fourth way, a list of themes, waits for the locked beliefs |
+| **Topic modeling, three ways** | NMF on the words, UMAP and HDBSCAN on the lyrics, and the same on the sentences. A fourth way, a list of themes, comes with phase 6 |
 | **The map of his songs** | One page with a dot for each of 255 songs, drawn with UMAP or PCA. It starts out as simple as the first sketch. Everything else is an option, such as lighting up a theme, a mood or a person |
-| **Same song, different words** | Pairs that are close by meaning but not by shared words. The models say what they share, and a quiz with random pairs mixed in shows whether a fan agrees |
+| **Same song, different words** | Pairs that are close by meaning but not by shared words. The models say what they share, and whether the two belong together. They get random pairs as well, without knowing it |
 | **Search by meaning too** | The lyric search also compares what you type with our sentences. It takes a model of 34 MB that runs in the browser, so the portfolio needs no server |
 
-**What is left**
-
-1. Run the Colab notebook, then `build` and `score`. The [README](../README.md) has the commands.
-2. **Checkpoint:** if the new vectors don't beat the marks below, we stop and rethink.
-3. Go over 100 verses by hand with `label`. That shows how often each model is right, and which
-   topics are closest to how a fan sorts the verses.
-4. Draw the `map`, take the `quiz`, and only then look at the `pairs`. To say what they share, the
-   models need a second, short Colab run.
-5. Once the beliefs are locked, draft the list of themes, edit it, and add the fourth way.
-6. Bring the map, the similar songs and the search by meaning to the portfolio.
+If the new vectors don't beat the marks below, we stop and rethink. After that, the map, the similar
+songs and the search by meaning can go to the portfolio.
 
 **The marks to beat**
 
@@ -240,8 +219,6 @@ The Colab run brings the real ones.
 - **We cluster five numbers per verse, never the flat picture,** and take the most typical of five
   runs. HDBSCAN is set to look for small groups, as [its guide][leaf] suggests. With its usual
   setting, 11 of 15 runs on stand-in sentences put 83% of the verses into one giant group.
-- **Nothing here looks at change over time.** Neither the topics nor the map mention an album or a
-  year, because the beliefs aren't locked yet.
 - **Searching adds up two scores,** one for words and one for meaning. With BERT, that found more
   songs by subject and still put remembered lines first. Merging the two rankings, the usual way,
   ruined the remembered lines:
@@ -255,28 +232,25 @@ The Colab run brings the real ones.
 
 ### Phase 5: quotes, speed, the crowd and a game
 
-These are ideas 11, 12, 7 and 6 from [IDEAS.md](IDEAS.md). The code is done, and rehearsed with
-invented answers. [PHASE5.md](PHASE5.md) says how each part works, what the checks show, and what is
-left.
+These are ideas 11, 12, 7 and 6 from [IDEAS.md](IDEAS.md). [PHASE5.md](PHASE5.md) says how each part
+works and what the checks show.
 
 | Part | How it works |
 |---|---|
-| **He quotes himself** | Every two songs are lined up the way biologists line up genes. That finds 9 of 14 callbacks that fans have written about. Up to one quote in five is luck, so a fan checks them |
+| **He quotes himself** | Every two songs are lined up the way biologists line up genes. That finds 9 of 14 callbacks that fans have written about. Up to one quote in five is luck, so both models have to agree that he means it |
 | **Speed and beat** | The fastest 15 and 30 seconds of every song, and how many syllables he fits into a beat. The tempo comes from AcousticBrainz, or from the times of the lines alone |
 | **What the crowd picked** | Plays from ListenBrainz, compared inside each album. Which songs would the crowd have made singles, and what makes one last? |
-| **Odd one out** | A game with four of our sentences, one from another topic. It tests the topics, and later it is a mini-game on the site |
+| **Odd one out** | A game with four of our sentences, one from another topic. The models play it, which tests the topics, and visitors of the site can play it too |
 
-They describe single songs, so most of it works before the models have answered. Results for the
-first two stay hidden until the beliefs are locked, because they give away beliefs 15 and 18.
+They describe single songs, so most of it works before the models have answered.
 
 ### Phase 6: his themes over time
 
 These are ideas 8, 9 and 10. All three use one table: how much of each song goes to each theme, in
 order of release. It gets its own detailed plan once the answers are in.
 
-- **A list of themes:** if it isn't there yet, the models draft 20–30 themes from what they said
-  about each verse, and we edit them by hand. Then both models label every verse, giving the line
-  that supports each label. The verses labeled by hand show how accurate that is.
+- **A list of themes:** the models draft 20–30 themes from what they said about each verse. Then
+  both label every verse, giving the line that supports each label. Where they agree, we trust it.
 - **The river of themes:** a curve for each theme, with confidence intervals, set against the events
   in his life.
 - **Turning points** detected automatically, so the data proposes its own eras to compare with
@@ -312,8 +286,8 @@ order of release. It gets its own detailed plan once the answers are in.
 ### Phase 9: the verdict
 
 Can a model tell the three apart from words alone, from flow alone, and do those agree? Which year
-does it give the 2024 Slim verses? Which of his selves do listeners play most? Then the fan
-scorecard. *Main picture:* the line-up.
+does it give the 2024 Slim verses? Which of his selves do listeners play most? *Main picture:* the
+line-up.
 
 ### Phase 10: the site
 
@@ -323,15 +297,15 @@ picture and one card for each idea, and about eight sections in all.
 
 - **Stan Wrapped:** a card per album, plus "pick your 5 favorite songs" for a shareable personal
   card (persona mix, era, top theme, speed and rhyme percentiles).
+- **Ask the fans:** a place where visitors play the game, vote, and say what they believe. That is
+  how we collect data of our own. [The shelf](shelf/README.md) has what we could ask.
 - **An option:** tell it as letters from an obsessive fan who went through everything. That is
   where the name Stan earns its place.
 - **Stack:** SvelteKit with D3 and Scrollama, fed by small lyric-free data files exported from
   Python. The alternatives are Observable Framework, which feels more like a dashboard, and
   Quarto, which is closest to notebooks.
-- **Other outputs:** the analysis notebooks, a blog-style write-up, and possibly a workshop paper
-  on using fan beliefs written in advance to evaluate topic models over time. Venues to check:
-  NLP4MusA (last held March 2026), ISMIR late-breaking demos, and Computational Humanities
-  Research.
+- **Other outputs:** a blog-style write-up, and possibly a workshop paper. Venues to check: NLP4MusA
+  (last held March 2026), ISMIR late-breaking demos, and Computational Humanities Research.
 
 ## 5. Models: open, on Google Colab
 
@@ -357,10 +331,9 @@ the rest. [`run_models.ipynb`](../notebooks/run_models.ipynb) runs one after the
   first.
 - **Refusals are the main risk.** The same leaderboard rates willingness on touchy prompts out of
   10. Gemma gets 1 to 2.5, and Qwen3.8 gets 3 to 4. Our form has no room for a refusal, so one
-  would look like a careless answer.
-- **That is what the 28 trial songs are for.** They are about 100 verses, some of them the most
-  violent he has. The labels made by hand show how careful each model was. If neither was, we try
-  a Mistral model that fits.
+  would look like a careless answer. The page with the results shows how often the two models say
+  the same, and how often they get the printed names right. If that is poor, we try a Mistral model
+  that fits.
 - **Why Qwen3-Embedding 8B makes the vectors:** it has the best score of the open models that
   [we compared](IDEAS.md#models). Of those small enough for a web page, GIST-small was best at
   grouping texts and at judging how alike they are.
@@ -374,19 +347,19 @@ the rest. [`run_models.ipynb`](../notebooks/run_models.ipynb) runs one after the
 - [x] Syllables against an expert's transcription of seven songs: the same in 99.4% of words
 - [x] Lyric search: three to five words of a song bring it up first 83% of the time, and longer
   pieces 99% of the time
-- [ ] Who raps what: 98% of lines right, judging by the songs labeled by hand
+- [ ] Who raps what: nine of ten lines right, where the lyrics print the names
 - [ ] Rhymes against the same transcription, and rhyme density against DopeLearning
 - [ ] Vocabulary against The Pudding
 - [ ] Profanity against Werner
-- [ ] Descriptions: right in nine of ten verses checked by hand
+- [ ] Descriptions: the two models mostly say the same about a verse
 - [ ] Vectors: better than shared words and BERT at finding songs with the same subject
-- [ ] Topics: the same across reruns, and like the themes that a fan gives the verses
-- [ ] Pairs: ring true more often than random ones
+- [ ] Topics: the same across reruns, and the models can tell them apart in two rounds of three
+- [ ] Pairs: belong together more often than random ones, as both models see it
 - [ ] Search by meaning: finds more than words alone, and remembered lines still come first
-- [ ] Quotes: nine of 14 known callbacks found, and half of the strongest links ring true
+- [x] Quotes: nine of 14 known callbacks found
+- [ ] Quotes: both models call at least seven of those nine a callback
 - [x] Tempo: from the lyrics alone, the same as AcousticBrainz in 79% of songs
 - [x] Plays: agree with chart peaks and US sales awards inside each album
-- [ ] Odd one out: a fan finds it in at least two rounds of three
 - [ ] Confidence intervals on every trend
 
 ## 7. Left out on purpose
@@ -400,13 +373,14 @@ the rest. [`run_models.ipynb`](../notebooks/run_models.ipynb) runs one after the
 Settled:
 
 1. **Scope:** tiers 1–3. Leaks and unreleased songs are out.
-2. **Who raps what:** an LLM proposes it, and the doubtful songs are checked by hand.
+2. **Who raps what:** the models decide.
 3. **LLM:** open-weight models on Google Colab, and no paid AI services.
-4. **Audio:** [shelved](VOICE.md) on 2026-12-29. Nothing in this project may cost money.
+4. **Audio:** [shelved](shelf/VOICE.md) on 2026-12-29. Nothing in this project may cost money.
 5. **Website stack:** SvelteKit.
 6. **Archive:** everything in `archive/` stays local, with an ignore rule.
 7. **Portfolio page:** a lyric search for now. The Stan site replaces it in phase 10.
-8. **Fan beliefs:** start from a drafted list and edit it before seeing any results.
+8. **No homework:** fan beliefs, guesses and checking by hand are [shelved](shelf/README.md) since
+   2026-12-30. The site can ask visitors instead.
 9. **What comes next:** ideas 1 to 4, then 5, picked on 2026-12-29. Ideas 6 to 12 follow in two
    rounds: 11, 12, 7 and 6 in phase 5, then 8, 9 and 10 in phase 6.
 10. **Vectors:** from Qwen3-Embedding 8B, on Colab.
@@ -419,8 +393,6 @@ Still open:
 - Is "Who is the real Slim Shady?" still the right thread, now that the voice is shelved?
 - Should the two Benzino disses, *Nail in the Coffin* and *The Sauce*, count as official?
 - The Genius token is free and can wait until phase 8.
-- Belief 18 counts quotes per song. Should it count them per 100 older songs instead? A late song
-  has far more to quote.
 
 ## 9. The repo
 
@@ -437,18 +409,17 @@ Still to do:
 ```text
 stan/
 |-- src/stan/     # sources, corpus, sections (who raps what), meaning, quotes, speed, crowd,
-|                 # and ir (the lyric search)
+|                 # ir (the lyric search), and results (the page that shows it all)
 |-- notebooks/    # 01_corpus_audit, and run_models for Colab
-|-- labels/       # labels made by hand: line numbers, names and themes, no lyrics
 |-- site/         # SvelteKit app, to come
-|-- docs/         # PLAN.md, PHASE5.md, IDEAS.md, VOICE.md, fan_priors.md, data_card.md
+|-- docs/         # PLAN.md, PHASE5.md, IDEAS.md, data_card.md, and the shelf
 |-- tests/
 |-- data/         # local only
 `-- archive/      # local only: old StanLyric files
 ```
 
-Tooling: Conda, Python 3.12, ruff, pytest and DuckDB. The PyStan library also imports as `stan`,
-which only matters if we ever use it.
+Tooling: Conda, Python 3.12, ruff and pytest. The PyStan library also imports as `stan`, which only
+matters if we ever use it.
 
 ## 10. References
 

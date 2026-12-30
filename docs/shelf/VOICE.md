@@ -1,7 +1,7 @@
 # His voice (shelved)
 
 Shelved on 2026-12-29, because nothing in this project may cost money, and this needs 17 tracks for
-$21.93. The plan is kept here in case that changes. It was phases 4 and 7 of [the plan](PLAN.md).
+$21.93. The plan is kept here in case that changes. It was phases 4 and 7 of [the plan](../PLAN.md).
 
 ## The pilot
 

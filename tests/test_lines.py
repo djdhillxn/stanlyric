@@ -7,7 +7,6 @@ from stan.corpus import lines
 NAMES = ["Eminem", "Proof", "Bizarre", "Royce da 5'9\"", "Mr. Porter"]
 PEOPLE = {name.lower(): name for name in NAMES} | {"denaun": "Mr. Porter"}
 SONG = "one two three\nfour five six\nseven eight nine\nten eleven twelve"
-LONG = [f"{n}a {n}b {n}c {n}d" for n in range(1, 21)]
 
 
 def version(text=SONG, **changes):
@@ -91,16 +90,6 @@ def test_people_who_take_turns_in_a_stanza_do_not_perform_all_of_it():
     talk = "Proof: one two three\nEminem: four five six\n\nBizarre: seven eight nine\nten eleven"
     table, _, _ = lines.lay_out(version(talk), PEOPLE)
     assert table["named"].dropna().to_dict() == {2: ["Bizarre"], 3: ["Bizarre"]}
-
-
-def test_lines_are_traced_through_a_small_fix():
-    fixed = [*LONG[:3], "4a fixed 4c 4d", *LONG[4:9], "10a 10b", "10c 10d", *LONG[10:], "new"]
-    assert lines.trace_lines(fixed, LONG) == [*range(1, 11), *range(10, 21), 20]
-
-
-def test_lines_are_not_traced_through_a_rewrite_or_a_cut():
-    assert lines.trace_lines([*LONG[:15], *["another verse of words"] * 5], LONG) is None
-    assert lines.trace_lines(LONG[:15], LONG) is None
 
 
 def test_a_line_ends_where_the_next_begins_or_the_vocals_pause():

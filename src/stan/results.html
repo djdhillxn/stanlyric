@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stan: what we found</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --back: #ffffff;
+        --text: #191919;
+        --soft: #666666;
+        --edge: #d6d6d6;
+        --lit: #257de0;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --back: #191919;
+          --text: #efefef;
+          --soft: #9c9c9c;
+          --edge: #3a3a3a;
+          --lit: #338ced;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 62rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem 4rem;
+        background: var(--back);
+        color: var(--text);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.8rem;
+      }
+      h2 {
+        margin: 3rem 0 0.25rem;
+        font-size: 1.4rem;
+      }
+      p {
+        margin: 0.25rem 0 1rem;
+        max-width: 44rem;
+        color: var(--soft);
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin-top: 0.75rem;
+      }
+      a {
+        color: var(--lit);
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 40rem;
+        border: 1px solid var(--edge);
+        border-radius: 0.5rem;
+      }
+      details {
+        margin-top: 1rem;
+      }
+      summary {
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .wide {
+        overflow-x: auto;
+      }
+      table {
+        margin-top: 0.5rem;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+      th,
+      td {
+        padding: 0.25rem 1.5rem 0.25rem 0;
+        border-bottom: 1px solid var(--edge);
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: var(--soft);
+        font-weight: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Stan: what we found</h1>
+    <nav id="nav"></nav>
+    <main id="parts"></main>
+    <script type="application/json" id="data">
+      __DATA__
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      function el(tag, props, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children);
+        return node;
+      }
+
+      function drawTable({ title, columns, rows }) {
+        const head = el("tr", {}, ...columns.map((name) => el("th", {}, name)));
+        const body = rows.map((row) => el("tr", {}, ...row.map((value) => el("td", {}, value))));
+        const table = el("div", { className: "wide" }, el("table", {}, head, ...body));
+        return el("details", { open: rows.length <= 15 }, el("summary", {}, title), table);
+      }
+
+      JSON.parse($("data").textContent).forEach(({ title, text, picture, tables }, n) => {
+        $("nav").append(el("a", { href: `#part-${n}` }, title));
+        $("parts").append(
+          el("h2", { id: `part-${n}` }, title),
+          el("p", {}, text),
+          ...(picture ? [el("iframe", { src: picture, title })] : []),
+          ...tables.filter(({ rows }) => rows.length).map(drawTable),
+        );
+      });
+
+      // Every picture says how tall it is.
+      addEventListener("message", ({ source, data }) => {
+        const frame = [...document.querySelectorAll("iframe")].find((f) => f.contentWindow === source);
+        if (frame && data.height) frame.style.height = `${data.height + 2}px`;
+      });
+    </script>
+  </body>
+</html>

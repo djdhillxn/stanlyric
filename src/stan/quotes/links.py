@@ -14,7 +14,6 @@ import pandas as pd
 from stan.corpus.words import load_known, usual_spelling
 from stan.paths import PROCESSED, RAW
 from stan.quotes.align import ENOUGH, Texts
-from stan.sections.performers import HIM, find_performers
 from stan.text import plain
 
 OTHERS = RAW / "other_songs.parquet"  # lyrics by all kinds of artists, from the old project
@@ -33,8 +32,7 @@ def find_links(songs, lines, others):
     album  it says the name of an older album, and `older` has that name
 
     `share` is how much of the shorter song a passage is, and `version` marks two versions of one
-    song. Links with the same `phrase` share their rarest words. `his` says whether he performs all
-    the lines.
+    song. Links with the same `phrase` share their rarest words.
     """
     songs = songs[~songs["is_skit"]].sort_values(["release_date", "disc", "track"])
     lines = lines[lines["song_id"].isin(songs["song_id"])]
@@ -51,13 +49,6 @@ def find_links(songs, lines, others):
     same = links["newer"].map(title) == links["older"].map(title)
     links["version"] = (links["kind"] == "quote") & (same | (links["share"] > VERSION))
     links["phrase"] = _group_phrases(links)
-    his = find_performers(songs, lines).map(lambda people: HIM in people)
-    his = set(zip(lines["song_id"][his], lines["line"][his], strict=True))
-    links["his"] = [
-        his.issuperset((link.newer, line) for line in link.newer_lines)
-        and his.issuperset((link.older, line) for line in link.older_lines)
-        for link in links.itertuples()
-    ]
     return links.drop(columns=["rarest", "near"])
 
 

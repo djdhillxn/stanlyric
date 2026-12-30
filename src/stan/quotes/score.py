@@ -1,4 +1,4 @@
-"""Tests the links: with callbacks that people have written about, against luck, and by hand."""
+"""Tests the links: with callbacks that people have written about, and against luck."""
 
 import tomllib
 from itertools import product
@@ -14,22 +14,25 @@ RAPPERS = (
     "2Pac,The Notorious B.I.G.,Jay-Z,Nas,Beastie Boys,N.W.A,Ice Cube,Kanye West,Lil Wayne,Drake,"
     "Kendrick Lamar,J. Cole,Wu-Tang Clan,Ludacris,Nicki Minaj,Logic"
 ).split(",")
-STRONGEST = 60  # links, which the fan goes over first
 
 
 def score_known(links, songs):
-    """The known callbacks, and how many bits those are worth that we find."""
-    quotes = links[(links["kind"] == "quote") & ~links["version"]]
-    bits = quotes.set_index(["newer", "older"])["bits"]
+    """The known callbacks: how many bits each is worth if we find it, and what the models say."""
+    quotes = links[(links["kind"] == "quote") & ~links["version"]].set_index(["newer", "older"])
     title = songs.set_index("song_id")["title"]
-    return pd.DataFrame(
-        {
-            "newer song": title[known["newer"]],
-            "older song": title[known["older"]],
-            "bits": bits.get((known["newer"], known["older"])),
-        }
-        for known in KNOWN
-    )
+    rows = []
+    for known in KNOWN:
+        pair = known["newer"], known["older"]
+        found = quotes.loc[pair] if pair in quotes.index else {}
+        rows.append(
+            {
+                "newer song": title[known["newer"]],
+                "older song": title[known["older"]],
+                "found": f"{found['bits']:.0f} bits" if pair in quotes.index else "missed",
+                "models agree": found["means_it"] if len(found) and found["answered"] else None,
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def score_luck(links, lines, others):
@@ -48,29 +51,3 @@ def score_luck(links, lines, others):
     by_luck = (count_others(found, others["words"][~rap]) <= MOST["quote"]).sum() / len(pairs)
     quotes = ((links["kind"] == "quote") & ~links["version"]).sum()
     return by_luck / (quotes / (len(his) * (len(his) - 1) / 2))
-
-
-def score_by_hand(links):
-    """How many links he means according to the fan, and how often the models agree with that."""
-    answered = links.dropna(subset="answer")
-    means_it = answered["answer"] != "no"
-    agree = ((answered["judged"] == "callback") == means_it).where(answered["judged"].notna())
-    quote = answered["kind"] == "quote"
-    strong = answered.index.isin(links.index[links["his"] & (links["kind"] == "quote")][:STRONGEST])
-    groups = {
-        f"{STRONGEST} strongest quotes": strong,
-        "other quotes": quote & ~strong,
-        "titles": answered["kind"] == "title",
-        "albums": answered["kind"] == "album",
-    }
-    return pd.DataFrame(
-        {
-            name: {
-                "checked": group.sum(),
-                "he means it": means_it[group].mean(),
-                "new to the fan": (answered["answer"] == "new")[group].mean(),
-                "models agree": agree[group].mean(),
-            }
-            for name, group in groups.items()
-        }
-    ).T

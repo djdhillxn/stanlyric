@@ -146,19 +146,15 @@
     <script type="application/json" id="data">
       __DATA__
     </script>
-    <script type="module">
+    <script>
       const $ = (id) => document.getElementById(id);
-      // On the site the rounds are in the page. On the fan's computer, the page fetches them and
-      // sends back every answer.
-      const inside = $("data").textContent.trim();
-      const live = inside === "__" + "DATA__";
-      const rounds = live ? await (await fetch("data")).json() : JSON.parse(inside);
+      const rounds = JSON.parse($("data").textContent);
       let game;
       let round;
 
       function open(next) {
         game = next;
-        round = showScore().find((round) => typeof round.saved !== "boolean");
+        round = showScore().find((round) => round.won === undefined);
         for (const button of $("games").children) {
           button.setAttribute("aria-pressed", button.value === game);
         }
@@ -183,24 +179,15 @@
       // Returns the rounds of this game.
       function showScore() {
         const all = rounds.filter((round) => round.game === game);
-        const done = all.filter((round) => typeof round.saved === "boolean");
-        const right = done.filter((round) => round.saved).length;
+        const done = all.filter((round) => round.won !== undefined);
+        const right = done.filter((round) => round.won).length;
         $("score").textContent = `${right} of ${done.length} right, ${all.length - done.length} to go`;
         return all;
       }
 
-      async function choose(n) {
+      function choose(n) {
         const right = n === round.right;
-        if (live) {
-          const headers = { "Content-Type": "application/json" };
-          const body = JSON.stringify({ id: round.id, right });
-          const reply = await fetch("save", { method: "POST", headers, body }).catch(() => null);
-          if (!reply?.ok) {
-            $("answer").textContent = "Not saved. Is the command still running in the terminal?";
-            return;
-          }
-        }
-        round.saved = right;
+        round.won = right;
         showScore();
         const cards = [...$("cards").children];
         for (const card of cards) card.disabled = true;
@@ -220,6 +207,11 @@
       for (const button of $("games").children) button.onclick = () => open(button.value);
       $("next").onclick = () => open(game);
       open("odd");
+
+      // Tell the page around this one how tall it is, so that it can make room.
+      new ResizeObserver(() => {
+        parent.postMessage({ height: document.documentElement.offsetHeight }, "*");
+      }).observe(document.body);
     </script>
   </body>
 </html>

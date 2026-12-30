@@ -58,11 +58,12 @@ All in `data/processed`, joined by `song_id`.
 | `lines` | Line of lyrics | Line number, stanza, heading above it, who performs it if a heading says so, start, end, whether it repeats an earlier line, text |
 | `words` | Word | Line and word number, start for songs with word timing, text, usual spelling, sounds, syllables, whether the sounds are a guess, whether it is an ad-lib |
 | `events` | Event in his life | Date, kind, what happened, source |
-| `sections` | Verse, hook or other section, once the models have run | Type, performers, first and last line, start, end, whether the model was sure, and who made the split |
+| `sections` | Verse, hook or other section, once the models have run | Type, performers, first and last line, start, end, whether the model was sure, and which model it was |
 | `passages` | Passage of about eight lines, once the models have run. Passage 0 is the whole song | Its lines and their text, whether it is his, what it is about and which model says so, theme, people, mood, story, and its topic by each method |
 | `topics` | Topic of each method | Name, telling words, number of passages and songs |
-| `pairs` | Two songs about the same thing in different words | How close they are, what they share, whether that is a stretch, what a fan said |
-| `quotes` | Link from a newer song to an older song or album | What links them (a quote, a title or an album), the lines, how much the passage is worth in bits, the shared words, its share of the shorter song, whether they are versions of one song, a number for the phrase, whether he performs all of it |
+| `pairs` | Two songs about the same thing in different words, and some random pairs | How close they are by meaning and by words, which the random pairs don't have |
+| `rounds` | Round of a game | Which game, how its topic was found, the four cards, which one is right, and the clue |
+| `quotes` | Link from a newer song to an older song or album | What links them (a quote, a title or an album), the lines, how much the passage is worth in bits, the shared words, its share of the shorter song, whether they are versions of one song, a number for the phrase |
 | `speed` | Song with timed lines, and one more for each person who raps in it alone | Words, seconds, syllables per second, the fastest 15 and 30 seconds and when they start, tempo, syllables per beat |
 | `crowd` | Song with at least 100 plays | Plays, listeners and plays per listener, whether it was a single, US chart peak and sales award, place on the album, and how far it beats what is usual for that place |
 | `left_out` | Track only MusicBrainz lists | Title, performers, release, date |
@@ -134,10 +135,11 @@ The table has what Gemma says. Where Gemma has no answer, or repeats more than f
 from the song, it has what Qwen says. If that repeats the lyrics too, the passage has no
 description.
 
-`his` marks the passages where he performs more than half of the lines. Until there is a table of
-sections, only the 128 songs without guests count: 1,275 passages.
+`his` marks the passages where he performs more than half of the lines, going by the table of
+sections.
 
-In `pairs`, `meaning` and `words` are places in a list: 1 if each song is the other's closest.
+In `pairs`, `meaning` and `words` are places in a list: 1 if each song is the other's closest. What
+the two songs share is in `data/answers`, with everything else that the models said.
 
 **Vectors** of the passages, the sentences and 2,590 test searches are in `data/answers`, one file
 for each model: 4,096 numbers per text from Qwen3-Embedding 8B, and 384 from GIST-small.
@@ -145,18 +147,6 @@ for each model: 4,096 numbers per text from Qwen3-Embedding 8B, and 384 from GIS
 **To check the vectors,** [`subjects.toml`](../src/stan/meaning/subjects.toml) lists 58 songs under
 24 subjects, from Wikipedia's categories. [`searches.toml`](../src/stan/ir/searches.toml) has 48
 searches by what a song is about, with the songs that count as right.
-
-## Labels made by hand
-
-These are in `labels/`, and Git keeps them.
-
-| File | One row per | Columns |
-|---|---|---|
-| `sections.csv` | Section of a song that was split by hand | Song, version of its text, first line, type, performers |
-| `passages.csv` | Description that was checked | Song, first and last line, theme in the fan's own words, model, sentence, which parts are wrong |
-| `pairs.csv` | Pair of songs in the quiz | The two songs, whether they are alike |
-| `quotes.csv` | Link that was checked | Newer song, older song or album, kind, answer: `known`, `new` or `no` |
-| `game.csv` | Round of a game | Its ID, whether it was right |
 
 ## Checks
 
@@ -191,8 +181,8 @@ These are in `labels/`, and Git keeps them.
 - **Some words repeat across songs.** *'97 Bonnie & Clyde* reworks *Just the Two of Us*,
   *Bad Influence* reuses the *Hazardous Youth* verse, the *Shake That* remix shares its hook,
   and *Hustlers & Hardcore* shares lines with *Hellbound*.
-- **Hardly any verse labels.** For 27 songs, some version says who performs which lines. Working
-  out the rest is phase 2.
+- **Hardly any names of performers.** For 27 songs, some version says who performs which lines. For
+  the rest, the models work it out.
 - **34 songs have no stanza breaks** in any version.
 - **Credits are uneven.** Producers are known for 82% of songs and writers for 81%. The studio
   albums are nearly complete, except for the producers of *Infinite*. *The Underground EP* has
@@ -222,7 +212,7 @@ These have no lyrics, so they can be public.
 | `stan_web_meaning.json` | A sentence for every passage and song, their vectors, and five similar songs for each song | About 3 MB |
 | `map.html` | The map, complete in one file | About 85 KB |
 | `quotes.html`, `speed.html`, `crowd.html` | A picture each, complete in one file | Up to 105 KB |
-| `game.html` | Odd one out, and which song is this? | About 20 KB |
+| `game.html` | Odd one out, and which song is this? | About 50 KB |
 
 **To search by meaning,** the page has to do what [`search.py`](../src/stan/ir/search.py) does. It
 doesn't do this yet, and the model hasn't been tried in a browser.

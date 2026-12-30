@@ -1,13 +1,9 @@
 """Asks a model to split a song into sections and say who performs each one."""
 
-import tomllib
-from pathlib import Path
-
 from stan.corpus.songs import aliases
 from stan.jobs import question, record
 from stan.sections.sheets import SOMEONE_ELSE
 
-TRIAL = tomllib.loads((Path(__file__).parent / "trial.toml").read_text())
 TYPES = ["intro", "verse", "hook", "bridge", "interlude", "outro"]
 
 INSTRUCTIONS = f"""\
@@ -48,10 +44,10 @@ Answer with JSON only, in this form:
 """
 
 
-def ask(sheet, trial=False):
+def ask(sheet):
     """The question about one song."""
     content, form = describe(sheet), answer_form(sheet)
-    return question(sheet["song_id"], sheet["text_id"], INSTRUCTIONS, content, form, trial)
+    return question(sheet["song_id"], sheet["text_id"], INSTRUCTIONS, content, form)
 
 
 def describe(sheet):

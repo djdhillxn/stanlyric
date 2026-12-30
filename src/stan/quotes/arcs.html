@@ -304,6 +304,11 @@
       addEventListener("hashchange", readAddress);
       addEventListener("resize", draw);
       readAddress();
+
+      // Tell the page around this one how tall it is, so that it can make room.
+      new ResizeObserver(() => {
+        parent.postMessage({ height: document.documentElement.offsetHeight }, "*");
+      }).observe(document.body);
     </script>
   </body>
 </html>

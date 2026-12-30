@@ -1,14 +1,8 @@
-# Fan beliefs, written before any results
+# What fans believe (shelved)
 
-**Status: draft, not locked.** The list so far comes from what fans and critics commonly
-say. It needs a real fan's judgment before we use it.
-
-We want to know whether the data can rediscover what fans already believe. That only counts
-if the beliefs are written down first, so no trend is measured until this list is locked.
-
-**To lock it:** fix anything that sounds wrong, delete what nobody believes, add your own,
-then change the status line to `Locked` with the date and commit the file. Later ideas are
-welcome, but they go in the last section and are reported separately.
+Shelved on 2026-12-30. Nothing in the project waits for this list. The idea was to write down what
+fans and critics say about him, and then see whether the data agrees. It could come back on the
+site, as something that visitors answer. [The shelf](README.md) says how.
 
 ## How each belief is judged
 

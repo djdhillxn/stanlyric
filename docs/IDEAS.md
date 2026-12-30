@@ -55,14 +55,12 @@ be playing his music.
   line timing too. That gives syllables per beat.
 - **Flow:** an expert transcribed seven of his songs.
 - **His voice itself:** we found no free source. [Apple's free previews][apple] may only be used to
-  promote its store, and [Deezer][deezer] doesn't allow building a database. So beliefs 26 to 30
-  can't be tested for now.
+  promote its store, and [Deezer][deezer] doesn't allow building a database.
 
 ## What quick tests showed
 
 These ran outside the repo, on the 128 songs without guests, cut into 1,373 pieces of about eight
-lines. They used older models: BERT, and the ones built into macOS. None of them looks at change
-over time, because the [fan beliefs](fan_priors.md) aren't locked yet.
+lines. They used older models: BERT, and the ones built into macOS.
 
 | Question | What happened | So |
 |---|---|---|
@@ -100,9 +98,9 @@ Picked. These build on each other, so they make one phase.
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
 | 1 | **A plain sentence for every verse** (new) | What each verse is about, who is in it, its mood, and whether the story is true or made up | Medium | One Colab run |
-| 2 | **Topic modeling, four ways** | His themes, and which method finds them best | Medium | About 100 verses labeled by hand |
+| 2 | **Topic modeling, four ways** | His themes, and which method finds them best | Medium | Idea 1 |
 | 3 | **The map of his songs** (new) | Every song is a dot. Switch between PCA and UMAP, or click a song to see its neighbors | Small | |
-| 4 | **Same song, different words** (new) | Pairs like *Backstabber* and *Framed*, each with a sentence on what they share | Small | A fan to say which pairs ring true |
+| 4 | **Same song, different words** (new) | Pairs like *Backstabber* and *Framed*, each with a sentence on what they share | Small | Ideas 1 and 2 |
 
 ### Should do
 
@@ -113,12 +111,12 @@ Number 5 is built. The others were split into two rounds on 2026-12-30.
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
 | 5 | **Search by meaning too** (new) | The lyric search in the portfolio also finds songs by what they're about, and lists similar songs | Medium | Idea 1, and a small model that runs in the browser |
-| 11 | **He quotes himself** | A web of songs that quote older ones. 150 quotes so far, and up to one in five is luck | Medium | A fan to check them. The locked beliefs, for the picture |
-| 12 | **Speed and beat** | Syllables per second and per beat | Small | The locked beliefs, for the picture. Nobody has to tap a tempo, because the times of the lines give it away |
+| 11 | **He quotes himself** | A web of songs that quote older ones. 150 quotes so far, and up to one in five is luck | Medium | The models, to weed out luck |
+| 12 | **Speed and beat** | Syllables per second and per beat | Small | Nothing. Nobody has to tap a tempo, because the times of the lines give it away |
 | 7 | **What the crowd picked** | Which songs the crowd would have made singles, and which themes get played | Small | Ideas 1 and 2, for the themes |
-| 6 | **Odd one out** (new) | A mini-game: four verses, one from another topic. It is also how researchers [test topic models][tea] | Small | Idea 2, and about 80 rounds played by hand |
+| 6 | **Odd one out** (new) | A mini-game: four verses, one from another topic. It is also how researchers [test topic models][tea] | Small | Idea 2 |
 
-**Round two** is about change over time, so the beliefs have to be locked first.
+**Round two** is about change over time. It needs the answers from Colab.
 
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
@@ -139,8 +137,14 @@ Number 5 is built. The others were split into two rounds on 2026-12-30.
 
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
-| 17 | **Slim, Marshall or Eminem?** | The heart of the story | Large | Idea 1, and labels by hand |
+| 17 | **Slim, Marshall or Eminem?** | The heart of the story | Large | Idea 1 |
 | 18 | **Other rappers to compare with** (new) | Is it him, or is it just rap? | Large | Collecting lyrics all over again |
+
+### Once the site is up
+
+| | Idea | What it gives | Effort | Needs |
+|---|---|---|---|---|
+| 22 | **Ask the fans** (new) | A place where visitors vote, play and say what they believe, so that we collect data of our own. [The shelf](shelf/README.md) has what we could ask | Medium | The site, and somewhere free to keep the answers |
 
 ### Extreme: a lot of work for a little gain
 
@@ -159,25 +163,23 @@ Out for now: anything that needs recordings. Out for good: a lyric generator and
 | a | NMF on word counts | The classic baseline |
 | b | [BERTopic][bertopic] on the lyrics: embeddings, UMAP, HDBSCAN | The standard recipe today |
 | c | BERTopic on the sentences | Whether describing first helps. In [one study][summaries] it made topics more varied and about as coherent |
-| d | A list of themes drafted by the model and edited by hand | The most readable. Without a person's help, such lists [come out too generic][llm] |
+| d | A list of themes drafted by the model | The most readable, but such lists can [come out too generic][llm] |
 
-The first three run on the first answers from Colab. The theme list waits for the locked beliefs,
-because it has to cover them.
+The first three run on the first answers from Colab. The theme list comes with the river of themes.
 
 **The fair test**
 
 - Songs that Wikipedia lists under the same subject should land together. 58 songs share a subject
   with another one.
-- The topics should match verses labeled by hand.
 - Reruns should give the same topics.
-- People should be able to spot the odd one out (idea 6).
+- The models should be able to spot the odd one out (idea 6).
 
 **Why this is worth showing.** It covers embeddings, PCA, UMAP, HDBSCAN, classic and modern topic
 models, labeling with language models, and above all, testing whether the topics are any good.
 Companies use the same family of tools:
 
-- [Snapchat][snap] finds topics in videos, watches for sudden jumps, and has a language model tidy up
-  the result. That is close to idea 8.
+- [Snapchat][snap] finds topics in videos, watches for sudden jumps, and has a language model tidy
+  up the result. That is close to idea 8.
 - [Bloomberg][bloomberg] tracks topics in companies' earnings calls.
 - [A study of S&P 500 reports][fin] got clear topics from BERTopic only with embeddings made for
   finance. Our tests hint at the same: the results changed a lot from one embedding to the next.

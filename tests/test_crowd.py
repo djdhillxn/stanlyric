@@ -81,7 +81,7 @@ def test_the_crowd_picks_as_many_singles_as_there_were(made):
     swapped = crowd.assign(single=crowd["song_id"].isin(["album1 0", "album1 1"]))
     chosen = facts.pick_singles(swapped, songs).set_index("song_id")["crowd_single"]
     assert LOVED in chosen[chosen].index and chosen.sum() == 2
-    assert facts.never_singles(crowd, songs)["title"].tolist() == [f"Song {LOVED}"]
+    assert facts.never_singles(crowd, songs).to_numpy().tolist() == [[f"Song {LOVED}", 0.5]]
 
 
 def test_only_what_beats_luck_makes_a_song_last():
@@ -95,8 +95,8 @@ def test_only_what_beats_luck_makes_a_song_last():
     pick = rng.normal(0, 1, 120) + 1.5 * features["sad"]
     table = {"song_id": ids, "place": 0.5, "single": False, "pick": pick.to_numpy()}
     found = facts.what_lasts(features.astype(float), pd.DataFrame(table), songs)
-    assert found.index[found["beats_luck"]].tolist() == ["sad"]
-    assert found.loc["sad", "times_played"] == pytest.approx(2**1.5, rel=0.3)
+    assert found.index[found["beats luck"]].tolist() == ["sad"]
+    assert found.loc["sad", "times as many plays"] == pytest.approx(2**1.5, rel=0.3)
     assert found.loc["sad", "songs"] == features["sad"].sum()
 
 
@@ -117,6 +117,5 @@ def test_the_checks_and_the_picture_name_the_right_songs(made, monkeypatch, tmp_
     assert "Its award in the US stands for 2 million" in str(singles["dots"])
     assert "played it 20.0 times each" in str(replays["dots"])
     monkeypatch.setattr(page, "EXPORT", tmp_path)
-    monkeypatch.setattr(page, "ROOT", tmp_path)
     picture.draw_crowd(crowd, songs)
     assert "__DATA__" not in (tmp_path / "crowd.html").read_text()

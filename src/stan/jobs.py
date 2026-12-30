@@ -12,6 +12,7 @@ import json
 import pandas as pd
 
 from stan.paths import ROOT
+from stan.text import long_runs
 
 JOBS = ROOT / "data" / "jobs"
 ANSWERS = ROOT / "data" / "answers"
@@ -20,7 +21,7 @@ ANSWERS = ROOT / "data" / "answers"
 MODELS = ["Gemma 4 31B", "Qwen3.8 27B"]
 
 
-def question(id, text_id, instructions, content, schema, trial=False):
+def question(id, text_id, instructions, content, schema):
     """One line of a job, about the lyrics that `text_id` stands for.
 
     The key changes with the instructions and the form of the answer, so old answers can't be
@@ -32,8 +33,7 @@ def question(id, text_id, instructions, content, schema, trial=False):
     ]
     wording = json.dumps([instructions, schema], sort_keys=True)
     key = hashlib.sha256(wording.encode()).hexdigest()[:12]
-    names = {"id": id, "text_id": text_id, "key": key, "trial": trial}
-    return names | {"messages": messages, "schema": schema}
+    return {"id": id, "text_id": text_id, "key": key, "messages": messages, "schema": schema}
 
 
 def record(properties):
@@ -47,32 +47,42 @@ def record(properties):
 
 
 def save_job(name, questions):
-    """Write a job with its trial questions first, and return the path."""
-    for folder in (JOBS, ANSWERS):
-        folder.mkdir(parents=True, exist_ok=True)
-    path = JOBS / f"{name}.jsonl"
-    in_order = sorted(questions, key=lambda q: not q["trial"])
-    path.write_text("".join(json.dumps({"job": name, **q}) + "\n" for q in in_order))
-    return path
+    """Write a job for the notebook."""
+    JOBS.mkdir(parents=True, exist_ok=True)
+    text = "".join(json.dumps({"job": name, **asked}) + "\n" for asked in questions)
+    (JOBS / f"{name}.jsonl").write_text(text)
 
 
-def load_answers(name):
-    """Every model's latest answer to each question of a job, whatever its file is called.
+def load_answers(questions):
+    """Every model's latest usable answer to each of these questions, the most trusted model first.
 
-    Answers to old instructions are left out. Answers about an older text of the lyrics are kept,
-    with its ID. `answer` is empty where the model never gave a usable one, and `problem` says why.
+    Answers to older instructions, or about an older text of the lyrics, are left out.
     """
-    asked = {(q["id"], q["key"]) for q in _read(JOBS / f"{name}.jsonl")}
-    rows = [row for path in sorted(ANSWERS.glob("*.jsonl")) for row in _read(path)]
-    # The last one counts, so usable answers go last.
+    names = ["id", "text_id", "key"]
+    asked = {tuple(one[name] for name in names) for one in questions}
+    files = sorted(ANSWERS.glob("*.jsonl"))
+    rows = [json.loads(line) for file in files for line in file.read_text().splitlines()]
     latest = {
         (row["model"], row["id"]): row
-        for row in sorted(rows, key=lambda row: (row["answer"] is not None, row["time"]))
-        if row["job"] == name and (row["id"], row["key"]) in asked
+        for row in sorted(rows, key=lambda row: row["time"])
+        if row["answer"] and tuple(row[name] for name in names) in asked
     }
-    columns = ["model", "id", "text_id", "answer", "problem"]
-    return pd.DataFrame(latest.values(), columns=columns)
+    table = pd.DataFrame(latest.values(), columns=["model", "id", "answer"])
+    return table.sort_values("model", key=lambda names: names.map(MODELS.index), kind="stable")
 
 
-def _read(path):
-    return [json.loads(line) for line in path.read_text().splitlines()]
+def answers_about_songs(questions, sentence, lyrics):
+    """For each question: every model's answer, and the first one with a sentence we can publish.
+
+    That is a sentence that doesn't quote the songs it is about. The ID of a question has their IDs,
+    with " + " in between.
+    """
+    given = {asked["id"]: [] for asked in questions}
+    for row in load_answers(questions).itertuples():
+        given[row.id].append(row.answer)
+    found = []
+    for id, answers in given.items():
+        songs = set().union(*(long_runs(lyrics.get(song, "")) for song in id.split(" + ")))
+        fine = (answer for answer in answers if songs.isdisjoint(long_runs(answer[sentence])))
+        found.append((answers, next(fine, {})))
+    return found

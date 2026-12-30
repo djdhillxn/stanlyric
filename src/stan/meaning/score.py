@@ -9,7 +9,6 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from stan.meaning.describe import read_descriptions
-from stan.meaning.label import PARTS, PLACE, load_labels
 from stan.meaning.songs import shared_words, song_vectors
 from stan.meaning.topics import (
     METHODS,
@@ -24,7 +23,6 @@ from stan.vectors import BEST, SMALL, load_vectors
 SUBJECTS = tomllib.loads((Path(__file__).parent / "subjects.toml").read_text())
 KEPT = 0.8  # the share of the passages that each rerun gets to see
 RERUNS = 5
-ENOUGH = 30  # verses labeled by hand, to compare the topics with them
 
 
 def score_descriptions(songs, passages):
@@ -48,19 +46,6 @@ def score_descriptions(songs, passages):
     return table
 
 
-def score_by_hand(songs, passages):
-    """How much of what each model said is right, part by part, as marked by hand.
-
-    Descriptions that have changed since then don't count.
-    """
-    said = read_descriptions(songs, passages[passages["passage"] > 0])
-    judged = load_labels().merge(said[["model", "song_id", "about"]].drop_duplicates())
-    wrong = judged["wrong"].str.split()
-    right = pd.DataFrame({part: [part not in parts for parts in wrong] for part in PARTS})
-    models = judged["model"].to_numpy()
-    return right.groupby(models).mean().assign(verses=right.groupby(models).size())
-
-
 def score_vectors(passages):
     """How well closeness tells songs with a shared subject from songs without: 0.5 is luck."""
     ids = passages["song_id"].unique()
@@ -74,9 +59,6 @@ def score_vectors(passages):
 
 def score_topics(passages, topics):
     """The three methods side by side. `passages` are the ones with topics."""
-    places = zip(passages["song_id"], *(passages["lines"].str[n] for n in (0, -1)), strict=True)
-    by_hand = load_labels().drop_duplicates(PLACE).set_index(PLACE)["theme"].str.lower()
-    themes = pd.factorize(np.array([by_hand.get(place) for place in places], dtype=object))[0]
     sources = load_sources(passages)
     counts, names = count_words(passages)
     rng = np.random.default_rng(0)
@@ -100,7 +82,6 @@ def score_topics(passages, topics):
             "words fit together": np.mean([coherence(counts, names, ten) for ten in words]),
             "different words": len(set(sum(words, []))) / sum(map(len, words)),
             "same subject": same_subject((uses @ uses.T).to_numpy(), uses.index),
-            "like by hand": agreement(themes, found) if (themes >= 0).sum() >= ENOUGH else np.nan,
         }
     return pd.DataFrame(rows).T
 

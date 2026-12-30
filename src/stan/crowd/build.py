@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stan.beliefs import album_songs
+from stan.compare import album_songs
 from stan.corpus.songs import load_listed, song_key
 from stan.sources import wikipedia
 

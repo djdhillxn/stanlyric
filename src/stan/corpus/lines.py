@@ -25,7 +25,6 @@ HEADING = re.compile(
 )
 WORD = re.compile(r"[^\s-]+-*")  # a hyphen splits words, as it does in word files
 ALIKE = 0.75  # how much of two versions must match before one can lend the other its details
-SAME_TEXT = 0.95  # how much must match for a text to count as a corrected copy of an older one
 MISSING = (float("nan"), float("nan"))
 
 
@@ -152,23 +151,6 @@ def _performers(heading, people):
     names = {name.strip() for name in re.split(r"[,&+]| and ", names)} - {""}
     if names and people.keys() >= names:
         return list(dict.fromkeys(who for name, who in people.items() if name in names))
-
-
-def trace_lines(lines, older):
-    """The line of an older text that each line comes from, or None if too many words changed.
-
-    A line that is new goes with the one above it.
-    """
-    now, before = (
-        _each_word(pd.DataFrame({"line": range(1, len(text) + 1), "stanza": 1, "text": text}))
-        for text in (lines, older)
-    )
-    counterparts, same = _match(_by_line(now), _by_line(before))
-    if same < SAME_TEXT * max(len(now), len(before)):
-        return None
-    was = before["line"].reindex([first for first, _ in counterparts]).set_axis(now["line"])
-    was = was.groupby(level=0).first().reindex(range(1, len(lines) + 1))
-    return was.ffill().fillna(0).tolist()
 
 
 def _add_times(words, version):

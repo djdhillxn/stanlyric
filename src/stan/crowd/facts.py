@@ -32,14 +32,15 @@ def never_singles(crowd, songs, count=10):
     sold = sold.merge(songs[["song_id", "title"]]).sort_values(
         ["us_award", "plays"], ascending=False
     )
-    return sold[["title", "us_award"]].head(count)
+    names = {"title": "song", "us_award": "million copies"}
+    return sold[list(names)].rename(columns=names).head(count)
 
 
 def on_repeat(crowd, songs, count=10):
     """The songs whose listeners play them most often, next to songs with as many listeners."""
     known = crowd[crowd["listeners"] >= ENOUGH].merge(songs[["song_id", "title"]])
     known = known.sort_values("repeat", ascending=False).head(count)
-    return pd.DataFrame({"title": known["title"], "times as often": 2 ** known["repeat"]})
+    return pd.DataFrame({"song": known["title"], "times as often as usual": 2 ** known["repeat"]})
 
 
 def find_features(songs, lines, passages=None, topics=None):
@@ -67,9 +68,10 @@ def find_features(songs, lines, passages=None, topics=None):
 def what_lasts(features, crowd, songs):
     """What the album songs that people play have in common, if they were never singles.
 
-    `times_played` compares the songs that have more of something than most with the others. With so
-    many things to look at, some will seem to matter by luck. So `beats_luck` asks for a stronger
-    link than the strongest one that turns up when the plays of each album are shuffled.
+    The number of plays compares the songs that have more of something than most with the others.
+    `link` is the rank correlation. With so many things to look at, some will seem to matter by
+    luck. To beat luck, a link has to be stronger than the strongest one that turns up when the
+    plays of each album are shuffled.
     """
     cuts = crowd[crowd["place"].notna() & ~crowd["single"]].merge(songs[["song_id", "album"]])
     cuts = cuts[cuts["song_id"].isin(features.dropna().index)].sort_values("album")
@@ -84,11 +86,11 @@ def what_lasts(features, crowd, songs):
     return pd.DataFrame(
         {
             "songs": more.sum(),
-            "times_played": [
+            "times as many plays": [
                 2 ** (pick[more[name]].mean() - pick[~more[name]].mean()) for name in more
             ],
             "link": link,
-            "beats_luck": np.abs(link) > np.quantile(luck, CHANCE),
+            "beats luck": np.abs(link) > np.quantile(luck, CHANCE),
         },
         features.columns,
     ).sort_values("link", ascending=False)
