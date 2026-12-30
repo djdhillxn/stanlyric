@@ -1,4 +1,4 @@
-"""Checks on the server for work by hand: what a page gets, what is saved, and who may save."""
+"""Checks on the pages: what one gets, what is saved, and who may save."""
 
 import _thread
 import json
@@ -46,3 +46,14 @@ def test_a_page_gets_its_data_and_only_the_page_can_save(tmp_path, monkeypatch, 
         "text/plain": 415,
     }
     assert saved == [{"type": "application/json"}]
+
+
+def test_a_page_is_saved_with_its_data_in_it(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(page, "EXPORT", tmp_path / "export")
+    monkeypatch.setattr(page, "ROOT", tmp_path)
+    html = tmp_path / "page.html"
+    html.write_text("<script>__DATA__</script>")
+    page.draw(html, ["Zoë", "</script>"], "picture")
+    saved = (tmp_path / "export" / "picture.html").read_text()
+    assert saved == '<script>["Zoë","<\\/script>"]</script>'
+    assert "export/picture.html" in capsys.readouterr().out

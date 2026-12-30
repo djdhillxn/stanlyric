@@ -15,15 +15,16 @@ import pandas as pd
 import pytest
 from made_up import make_corpus
 
-from stan import jobs, vectors
+from stan import jobs, page, vectors
 from stan.ir.__main__ import save_files
 from stan.ir.index import build_index
 from stan.ir.meaning import build_meaning, check_meaning
 from stan.ir.search import Search
 from stan.jobs import MODELS
-from stan.meaning import describe, label, map, pairs, passages, score, topics
+from stan.meaning import describe, game, label, map, pairs, passages, score, topics
 from stan.meaning import songs as closeness
 from stan.meaning.build import build_passages
+from stan.sections import performers
 from stan.vectors import BEST, SMALL, text_id
 
 # UMAP says how it was set up, and NMF that it could go on for longer.
@@ -53,13 +54,17 @@ def made(tmp_path_factory):
         table.to_parquet(folder / f"{name}.parquet")
 
     with pytest.MonkeyPatch.context() as patch:
-        for module in (passages, topics, closeness):
+        for module in (passages, performers, topics, closeness):
             patch.setattr(module, "PROCESSED", folder)
+        patch.setattr(page, "EXPORT", folder / "export")
+        patch.setattr(page, "ROOT", folder)
         for module in (jobs, vectors):
             patch.setattr(module, "JOBS", folder / "jobs")
             patch.setattr(module, "ANSWERS", folder / "answers")
         patch.setattr(label, "LABELS", folder / "labels" / "passages.csv")
         patch.setattr(pairs, "LABELS", folder / "labels" / "pairs.csv")
+        patch.setattr(game, "LABELS", folder / "labels" / "game.csv")
+        patch.setattr(game, "PLAYS", pd.DataFrame({"song_id": [*texts], "listeners": range(24)}))
         patch.setattr(pairs, "FAR", 0.25)  # all six songs with the same words
         same = {name: [id for id in texts if subject_of(id) == name] for name in SUBJECTS.values()}
         patch.setattr(score, "SUBJECTS", same)
@@ -153,7 +158,8 @@ def test_every_new_line_is_in_one_passage_and_none_is_long():
 
 
 def test_a_passage_with_a_guest_is_his_if_he_performs_most_of_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(passages, "PROCESSED", tmp_path)
+    for module in (passages, performers):
+        monkeypatch.setattr(module, "PROCESSED", tmp_path)
     texts = {id: [f"{id} {n}" for n in range(16)] for id in ("alone", "both")}
     songs, lines, _ = make_corpus(texts, {"both": {"performers": ["Eminem", "Proof"]}})
     lines["stanza"] = (lines["line"] - 1) // 8
@@ -379,11 +385,12 @@ def test_the_map_puts_songs_near_those_about_the_same_thing(made):
 
 def test_the_map_has_no_lyrics_and_cannot_be_broken_by_a_title(made):
     songs = made.songs.assign(title="</script><b>")
-    page = map.draw_map(songs, made.passages, made.topics)
-    assert "__DATA__" not in page and "</script><b>" not in page
-    data = re.search(r'<script type="application/json" id="data">(.+?)</script>', page, re.S)
+    map.draw_map(songs, made.passages, made.topics)
+    drawn = (made.folder / "export" / "map.html").read_text()
+    assert "__DATA__" not in drawn and "</script><b>" not in drawn
+    data = re.search(r'<script type="application/json" id="data">(.+?)</script>', drawn, re.S)
     assert json.loads(data[1])["songs"][0]["title"] == "</script><b>"
-    assert not set(re.findall(r"\w+", page)) & set(made.words["text"])
+    assert not set(re.findall(r"\w+", drawn)) & set(made.words["text"])
 
 
 def test_names_with_other_capitals_light_up_together(made):
@@ -443,6 +450,72 @@ def test_the_quiz_mixes_in_random_pairs_and_can_be_stopped(made, monkeypatch, ca
     table = pairs.score_quiz(pairs.add_answers(found, made.passages))
     assert table.loc["random", "pairs"] == count
     assert table["pairs"].sum() == 2 * count
+
+
+# Games
+
+
+def test_the_odd_one_comes_from_another_topic_and_no_song_is_in_a_round_twice(made):
+    rounds = game.make_rounds(made.songs, made.passages, made.topics)
+    assert rounds == game.make_rounds(made.songs, made.passages, made.topics)
+    odd = [one for one in rounds if one["game"] == "odd"]
+    assert len(odd) == game.ROUNDS * (made.topics["method"] == "sentences").sum()
+    for one in odd:
+        songs = [re.search(r"of (\w+ \d)", card)[1] for card in one["cards"]]
+        assert len(set(songs)) == game.CARDS
+        others = songs[: one["right"]] + songs[one["right"] + 1 :]
+        assert {subject_of(song) for song in others} == {one["clue"]}
+        assert subject_of(songs[one["right"]]) != one["clue"]
+
+
+def test_a_description_never_has_a_word_of_the_title(made, monkeypatch):
+    # "Song farm 1" and so on: the descriptions say "farm" as well.
+    assert not game._find_songs(made.songs, made.passages, random.Random(1))
+    songs = made.songs.assign(title=[f"Tune {n}" for n in "abcdefghijklmnopqrstuvwx"])
+    monkeypatch.setattr(game, "FAMOUS", 10)
+    rounds = game._find_songs(songs, made.passages, random.Random(1))
+    assert len(rounds) == 10
+    title = songs.set_index("song_id")["title"]
+    for one in rounds:
+        assert title[re.search(r"of (\w+ \d)", one["clue"])[1]] == one["cards"][one["right"]]
+        assert len(set(one["cards"])) == game.CARDS
+        # Only the ten songs with the most listeners take part.
+        assert set(one["cards"]) <= set(title.iloc[-10:])
+
+
+def test_the_fan_and_the_models_play_the_same_rounds(made, monkeypatch):
+    tables = made.songs, made.passages, made.topics
+    shown = {}
+
+    def serve(html, load, save):
+        rounds = shown["rounds"] = load()
+        for n, one in enumerate(rounds):
+            save({"id": one["id"], "right": n % 2 == 0})
+        save({"id": rounds[0]["id"], "right": False})  # the last answer counts
+
+    monkeypatch.setattr(game, "serve", serve)
+    game.play(*tables)
+    assert all(one["saved"] is None for one in shown["rounds"])
+    path = jobs.JOBS / "game.jsonl"
+    questions = [json.loads(line) for line in path.read_text().splitlines()]
+    rounds = {one["id"]: one for one in shown["rounds"]}
+    assert {asked["id"] for asked in questions} == set(rounds)
+    given = [{"card": rounds[asked["id"]]["right"] + 1} for asked in questions]
+    rows = [
+        answer_row(*row, "game") for row in zip(questions, [MODELS[0]] * 99, given, strict=False)
+    ]
+    write_rows("game.jsonl", rows)
+
+    table = game.score_games(*tables)["right"]
+    assert table["odd", MODELS[0]] == 1
+    assert table["odd", "you"] == pytest.approx(
+        (len(rounds) // 2 - 1 + len(rounds) % 2) / len(rounds)
+    )
+    by_topic = game.score_each_topic(*tables)
+    assert set(by_topic.index) == set(SUBJECTS.values())
+    assert by_topic["rounds"].sum() == 2 * len(rounds)
+    drawn = (made.folder / "export" / "game.html").read_text()
+    assert not set(re.findall(r"\w+", drawn)) & set(made.words["text"])
 
 
 # Search

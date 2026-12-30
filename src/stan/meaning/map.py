@@ -3,7 +3,6 @@
 It is a single file that works anywhere. It has titles and our own sentences, but no lyrics.
 """
 
-import json
 import warnings
 from pathlib import Path
 
@@ -13,6 +12,7 @@ from sklearn.decomposition import PCA
 from umap import UMAP
 
 from stan.meaning.songs import closest, pick_songs, shared_words, song_vectors
+from stan.page import draw
 
 PAGE = Path(__file__).with_name("map.html")
 KNOWN = 3  # songs that a topic, mood or person must be in, to be on the menu
@@ -21,9 +21,8 @@ warnings.filterwarnings("ignore", module="umap")
 
 
 def draw_map(songs, passages, topics):
-    """The page as text."""
-    data = json.dumps(collect(songs, passages, topics), ensure_ascii=False, separators=(",", ":"))
-    return PAGE.read_text().replace("__DATA__", data.replace("</", r"<\/"))
+    """Save the page as data/export/map.html."""
+    draw(PAGE, collect(songs, passages, topics), "map")
 
 
 def collect(songs, passages, topics):

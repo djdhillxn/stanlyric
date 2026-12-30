@@ -7,7 +7,7 @@ import time
 
 import requests
 
-USER_AGENT = "stan-lyrics-research/0.1"
+USER_AGENT = "lyrics-research/0.1"
 BUSY = {429, 500, 502, 503, 504}
 
 

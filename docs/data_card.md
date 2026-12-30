@@ -1,7 +1,7 @@
 # Data card
 
 What is in the Stan corpus, where it comes from, and how far to trust it. Numbers are from
-the build on 2026-12-29. The [audit notebook](../notebooks/01_corpus_audit.ipynb) recomputes
+the builds on 2026-12-29 and 30. The [audit notebook](../notebooks/01_corpus_audit.ipynb) recomputes
 the coverage figures.
 
 ## At a glance
@@ -40,6 +40,9 @@ which stay out of the rap statistics. 49 of them have words, about 5,300 in all.
 | [Wikipedia](https://en.wikipedia.org) | Confirming songs; guests, producers and writers MusicBrainz lacks; most life events; which songs share a subject |
 | [LRCLIB](https://lrclib.net) | Lyrics and timing |
 | [CMU Pronouncing Dictionary][cmu], from Carnegie Mellon University | How words sound |
+| [ListenBrainz](https://listenbrainz.org) | How often each song is played, on 2026-12-30. It is saved in [`plays.csv`](../src/stan/crowd/plays.csv), because the site asks for a free key now |
+| [AcousticBrainz](https://acousticbrainz.org) | The tempo of 380 songs. It is saved in [`tempos.csv`](../src/stan/speed/tempos.csv), because the project has ended |
+| [Lyrics-MIDI-Dataset][others], through the old StanLyric corpus | Songs by others in `data/raw/other_songs.parquet`, to tell what anyone might say. They never leave this computer |
 
 Every response is saved in `data/raw`, so a rebuild takes about half a minute. A full refresh
 takes about half an hour because MusicBrainz allows one request per second.
@@ -59,6 +62,9 @@ All in `data/processed`, joined by `song_id`.
 | `passages` | Passage of about eight lines, once the models have run. Passage 0 is the whole song | Its lines and their text, whether it is his, what it is about and which model says so, theme, people, mood, story, and its topic by each method |
 | `topics` | Topic of each method | Name, telling words, number of passages and songs |
 | `pairs` | Two songs about the same thing in different words | How close they are, what they share, whether that is a stretch, what a fan said |
+| `quotes` | Link from a newer song to an older song or album | What links them (a quote, a title or an album), the lines, how much the passage is worth in bits, the shared words, its share of the shorter song, whether they are versions of one song, a number for the phrase, whether he performs all of it |
+| `speed` | Song with timed lines, and one more for each person who raps in it alone | Words, seconds, syllables per second, the fastest 15 and 30 seconds and when they start, tempo, syllables per beat |
+| `crowd` | Song with at least 100 plays | Plays, listeners and plays per listener, whether it was a single, US chart peak and sales award, place on the album, and how far it beats what is usual for that place |
 | `left_out` | Track only MusicBrainz lists | Title, performers, release, date |
 
 - `tier` is 1 for studio albums, 2 for other songs he leads (including D12 and Bad Meets
@@ -149,14 +155,19 @@ These are in `labels/`, and Git keeps them.
 | `sections.csv` | Section of a song that was split by hand | Song, version of its text, first line, type, performers |
 | `passages.csv` | Description that was checked | Song, first and last line, theme in the fan's own words, model, sentence, which parts are wrong |
 | `pairs.csv` | Pair of songs in the quiz | The two songs, whether they are alike |
+| `quotes.csv` | Link that was checked | Newer song, older song or album, kind, answer: `known`, `new` or `no` |
+| `game.csv` | Round of a game | Its ID, whether it was right |
 
 ## Checks
 
 | Check | Result |
 |---|---|
 | Text against the old StanLyric corpus | 63 songs compared; a median 95% of words match in both directions |
-| Fastest 15 seconds of *Rap God* | 100 words, against 97 published by Guinness |
-| Fastest 30 seconds of *Godzilla* | 218 words from line timing, against 225 |
+| Speed against six published counts for *Rap God*, *Majesty* and *Godzilla* | Within 4%, from line timing |
+| Tempo from the lyrics against AcousticBrainz | The same in 273 of 344 songs, or double or half. Luck would give 9% |
+| Plays against the US charts | 14 of 16 top-10 hits on his albums are in the most played third of their album |
+| Plays against US sales awards | Inside each album, a rank correlation of 0.58 |
+| Quotes against callbacks that people have written about | 9 of 14 found |
 | Sounds of words | 99.5% come from the dictionary, the slang list, or a known word with an ending |
 | Syllables against [an expert's transcription][mcflow] of seven songs | The same number in 99.4% of 3,631 words |
 | Release years against Wikipedia's singles page | 274 of 302 match; the other 28 are one year apart, mostly because it lists the single's year |
@@ -193,6 +204,12 @@ These are in `labels/`, and Git keeps them.
 - **Lyrics are transcribed by volunteers.** Expect small mishearings. 245 songs have only one full
   wording online, so nothing can confirm it.
 - **Event dates are only as exact as their source,** so some are just a month or a year.
+- **Some plays are missing.** *Forever* gets about a sixth too few, because it is filed under Drake,
+  and *The Conspiracy Freestyle* gets none. Outside the studio albums, 23 songs miss more than a
+  tenth of theirs. People who use ListenBrainz aren't the general public either: *Without Me*, his
+  most streamed song on Spotify, is only thirteenth there.
+- **Tempos are known for 311 of the 399 timed songs.** For the rest, the two sources disagree or
+  neither is sure.
 
 ## Files for the portfolio
 
@@ -204,6 +221,8 @@ These have no lyrics, so they can be public.
 | `stan_ir_insights.json` | The facts on the cards | About 7 KB |
 | `stan_web_meaning.json` | A sentence for every passage and song, their vectors, and five similar songs for each song | About 3 MB |
 | `map.html` | The map, complete in one file | About 85 KB |
+| `quotes.html`, `speed.html`, `crowd.html` | A picture each, complete in one file | Up to 105 KB |
+| `game.html` | Odd one out, and which song is this? | About 20 KB |
 
 **To search by meaning,** the page has to do what [`search.py`](../src/stan/ir/search.py) does. It
 doesn't do this yet, and the model hasn't been tried in a browser.
@@ -231,6 +250,9 @@ doesn't do this yet, and the model hasn't been tried in a browser.
 | `about` | What the song is about: `yes` or `no` | `no` |
 | `light` | What to light up, such as `Mood: Sad` | Nothing |
 
+**The other pictures** work the same way. The address of `quotes.html` can name a `song`, and that
+of `speed.html` and `crowd.html` a `song` and a `view`, as in `crowd.html#view=On+repeat&song=Stan`.
+
 ## Use
 
 Lyrics are copyrighted. They stay on this computer, Git ignores them, and nothing published from
@@ -247,5 +269,6 @@ To add a new album, put its MusicBrainz release in `scope.toml` and run
 [cmu]: https://github.com/cmusphinx/cmudict
 [mcflow]: https://github.com/Computational-Cognitive-Musicology-Lab/MCFlow
 [curtains]: https://eminem.fandom.com/wiki/Curtains_Up_(Skit)
+[others]: https://huggingface.co/datasets/asigalov61/Lyrics-MIDI-Dataset
 [tjs]: https://huggingface.co/docs/transformers.js
 [inversion]: https://arxiv.org/abs/2310.06816

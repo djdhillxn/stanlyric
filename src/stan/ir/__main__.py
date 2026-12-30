@@ -12,15 +12,14 @@ from pathlib import Path
 
 import pandas as pd
 
+from stan.beliefs import BELIEFS, locked
 from stan.ir.evaluate import evaluate, list_queries
 from stan.ir.index import build_index, check_index
 from stan.ir.insights import build_insights
 from stan.ir.meaning import build_meaning, check_meaning, pack
 from stan.ir.search import SCOPES, Search
-from stan.paths import PROCESSED, ROOT
+from stan.paths import EXPORT, PROCESSED, ROOT
 from stan.vectors import save_texts
-
-BELIEFS = ROOT / "docs" / "fan_priors.md"
 
 
 def main():
@@ -36,7 +35,7 @@ def main():
     steps.add_parser("ask")
     steps.add_parser("evaluate")
     export = steps.add_parser("export")
-    export.add_argument("--output-dir", type=Path, default=ROOT / "data" / "export")
+    export.add_argument("--output-dir", type=Path, default=EXPORT)
     args = parser.parse_args()
 
     songs, lines, words = (
@@ -73,8 +72,7 @@ def save_files(songs, lines, words, passages, folder):
     """
     index = build_index(songs, lines, words)
     check_index(index, words)
-    locked = "**Status: Locked" in BELIEFS.read_text()
-    insights = build_insights(index, songs, lines, words, locked)
+    insights = build_insights(index, songs, lines, words, locked())
     files = {"stan_web_index": index, "stan_ir_insights": insights}
     if passages is not None:
         meaning = build_meaning(index, passages)
@@ -88,7 +86,7 @@ def save_files(songs, lines, words, passages, folder):
         print(f"{folder / name}.json: {len(text.encode()) / 1e6:.2f} MB")
     if passages is None:
         print("What the songs are about is left out until the models have said it.")
-    if not locked:
+    if not locked():
         print(f"Albums and echoes are left out until {BELIEFS.relative_to(ROOT)} is locked.")
 
 

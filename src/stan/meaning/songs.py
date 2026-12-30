@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from stan.meaning.passages import HIM
 from stan.paths import PROCESSED
+from stan.sections.performers import HIM
 from stan.vectors import BEST, center, load_vectors, unit
 
 SHORTEST = 200  # words. Shorter songs say too little to compare them

@@ -7,29 +7,21 @@ hook counts once.
 import pandas as pd
 
 from stan.paths import PROCESSED
+from stan.sections.performers import HIM, find_performers
 
 SIZE = 8  # lines
-HIM = "Eminem"
 
 
 def load_passages():
-    """The passages of every song with lyrics, and whether each one is his.
-
-    In songs with guests, that takes the table of sections. Until there is one, only the songs that
-    he performs alone count as his.
-    """
+    """The passages of every song with lyrics, and whether he performs most of each one."""
     songs = pd.read_parquet(PROCESSED / "songs.parquet")
     lines = pd.read_parquet(PROCESSED / "lines.parquet")
-    alone = {song.song_id for song in songs.itertuples() if list(song.performers) == [HIM]}
-    his = {}
-    path = PROCESSED / "sections.parquet"
-    for section in pd.read_parquet(path).itertuples() if path.exists() else ():
-        for line in range(section.first_line, section.last_line + 1):
-            his[section.song_id, line] = HIM in section.performers
-
-    passages = cut_passages(lines[~lines["song_id"].isin(songs.loc[songs["is_skit"], "song_id"])])
+    lines = lines[~lines["song_id"].isin(songs.loc[songs["is_skit"], "song_id"])]
+    his = find_performers(songs, lines).map(lambda people: HIM in people)
+    his = dict(zip(zip(lines["song_id"], lines["line"], strict=True), his, strict=True))
+    passages = cut_passages(lines)
     passages["his"] = [
-        song_id in alone or 2 * sum(his.get((song_id, n), False) for n in numbers) > len(numbers)
+        2 * sum(his[song_id, line] for line in numbers) > len(numbers)
         for song_id, numbers in zip(passages["song_id"], passages["lines"], strict=True)
     ]
     return passages

@@ -1,9 +1,23 @@
-"""Opens a page on this computer for work that needs a person, and saves what they did."""
+"""Shows pages: ones to work on by hand, and pictures that anyone can open."""
 
 import json
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Lock
+
+from stan.paths import EXPORT, ROOT
+
+DOTS = Path(__file__).with_name("dots.html")  # a dot for each song, with two axes
+
+
+def draw(page, data, name):
+    """Put data into an HTML file, and save it as a single file that works anywhere."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", r"<\/")
+    EXPORT.mkdir(parents=True, exist_ok=True)
+    path = EXPORT / f"{name}.html"
+    path.write_text(page.read_text().replace("__DATA__", text))
+    print(f"Open {path.relative_to(ROOT)} in a browser")
 
 
 def serve(page, load, save):

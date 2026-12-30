@@ -7,6 +7,7 @@ requires-python = "==3.12.*"
 dependencies = [
     "duckdb>=2.0.1",
     "lxml>=6.2.1",
+    "numba>=0.68.1",
     "pandas>=3.1.2",
     "pyarrow>=27.0.0",
     "pyyaml>=6.0.5",
@@ -32,7 +33,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-stan = ["**/*.toml", "**/*.html"]
+stan = ["**/*.csv", "**/*.html", "**/*.toml"]
 
 [tool.ruff]
 line-length = 100

@@ -2,6 +2,7 @@
 
 ask    write the questions for the models, and the lyrics to make vectors of
 build  join what the models say with the passages, and sort his into topics
+game   play odd one out, which shows whether the topics mean anything
 label  say by hand what some verses are about, and what the models got wrong
 score  test the descriptions, the vectors and the topics
 map    draw the page where songs about similar things lie close together
@@ -16,6 +17,7 @@ import pandas as pd
 from stan.jobs import save_job
 from stan.meaning.build import build_passages
 from stan.meaning.describe import JOB, ask
+from stan.meaning.game import play, score_each_topic, score_games
 from stan.meaning.label import label
 from stan.meaning.map import draw_map
 from stan.meaning.pairs import add_answers, find_pairs, quiz, score_quiz
@@ -25,8 +27,7 @@ from stan.meaning.topics import METHODS
 from stan.paths import PROCESSED, ROOT
 from stan.vectors import save_texts
 
-EXPORT = ROOT / "data" / "export"
-STEPS = ["ask", "build", "label", "score", "map", "quiz", "pairs"]
+STEPS = ["ask", "build", "game", "label", "score", "map", "quiz", "pairs"]
 
 
 def main():
@@ -53,14 +54,14 @@ def main():
         raise SystemExit("Nothing to work with yet. Run `python -m stan.meaning build` first.")
     passages = pd.read_parquet(PROCESSED / "passages.parquet")
     topics = pd.read_parquet(PROCESSED / "topics.parquet")
-    if step == "label":
+    if step == "game":
+        play(songs, passages, topics)
+    elif step == "label":
         label(songs, passages)
     elif step == "score":
         print_scores(songs, passages, topics)
     elif step == "map":
-        EXPORT.mkdir(parents=True, exist_ok=True)
-        (EXPORT / "map.html").write_text(draw_map(songs, passages, topics))
-        print(f"Open {(EXPORT / 'map.html').relative_to(ROOT)} in a browser")
+        draw_map(songs, passages, topics)
     elif step == "quiz":
         quiz(find_pairs(songs, passages), songs, passages)
     elif step == "pairs":
@@ -92,6 +93,8 @@ def print_scores(songs, passages, topics):
         ("How much of it is right, as marked by hand", score_by_hand(songs, passages)),
         ("How well closeness finds songs with the same subject", score_vectors(passages)),
         ("The topics by each method", score_topics(his, topics)),
+        ("The games", score_games(songs, passages, topics)),
+        ("Odd one out, topic by topic", score_each_topic(songs, passages, topics)),
     ]:
         if len(table):
             print(f"\n{heading}:\n\n{table.round(3).to_string(na_rep='')}")

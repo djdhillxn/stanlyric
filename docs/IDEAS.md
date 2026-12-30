@@ -1,8 +1,10 @@
 # Stan: ideas to pick from
 
 Brainstorm, 2026-12-29. **Ideas 1 to 5 were picked the same day.** Their code is done, and
-[phase 4 of the plan](PLAN.md#phase-4-what-the-songs-are-about) says how they work. The rest is
-still a menu. Everything here is free, apart from the Colab time we already have.
+[phase 4 of the plan](PLAN.md#phase-4-what-the-songs-are-about) says how they work. **Ideas 6 to 12
+follow in two rounds:** [phase 5](PHASE5.md) has 11, 12, 7 and 6, and
+[phase 6](PLAN.md#phase-6-his-themes-over-time) has 8, 9 and 10. The rest is still a menu.
+Everything here is free, apart from the Colab time we already have.
 
 - [Short answers](#short-answers)
 - [What quick tests showed](#what-quick-tests-showed)
@@ -104,23 +106,25 @@ Picked. These build on each other, so they make one phase.
 
 ### Should do
 
-Cheap once the first four exist. Number 5 was picked too.
+Number 5 is built. The others were split into two rounds on 2026-12-30.
+
+**Round one** is about single songs. Its code is done too, and [phase 5](PHASE5.md) has the details.
 
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
 | 5 | **Search by meaning too** (new) | The lyric search in the portfolio also finds songs by what they're about, and lists similar songs | Medium | Idea 1, and a small model that runs in the browser |
-| 6 | **Odd one out** (new) | A mini-game: four verses, one from another topic. It is also how researchers [test topic models][tea] | Small | A few rounds played by hand |
-| 7 | **What the crowd picked** | Which themes made the charts, and which get played. About 115 of his songs were on the Hot 100, and 434 have play counts | Small | |
+| 11 | **He quotes himself** | A web of songs that quote older ones. 150 quotes so far, and up to one in five is luck | Medium | A fan to check them. The locked beliefs, for the picture |
+| 12 | **Speed and beat** | Syllables per second and per beat | Small | The locked beliefs, for the picture. Nobody has to tap a tempo, because the times of the lines give it away |
+| 7 | **What the crowd picked** | Which songs the crowd would have made singles, and which themes get played | Small | Ideas 1 and 2, for the themes |
+| 6 | **Odd one out** (new) | A mini-game: four verses, one from another topic. It is also how researchers [test topic models][tea] | Small | Idea 2, and about 80 rounds played by hand |
 
-These measure change over time, so the beliefs have to be locked first.
+**Round two** is about change over time, so the beliefs have to be locked first.
 
 | | Idea | What it gives | Effort | Needs |
 |---|---|---|---|---|
 | 8 | **The river of themes** | His themes from 1996 to 2026, with turning points | Medium | Ideas 1 and 2 |
 | 9 | **The cast** | A timeline of the people he raps about: Kim, Hailie, his mother, Proof, Dre | Small | Idea 1 |
 | 10 | **Songs that changed him** (new) | Which songs broke with his past, and stuck. The method comes from [a study of speeches in the French Revolution][barron], and we found nobody who has used it on lyrics | Small | Idea 2 |
-| 11 | **He quotes himself** | A web of songs that quote older ones. 188 pairs share a rare run of six words, counting remixes and sequels | Small | |
-| 12 | **Speed and beat** | Syllables per second and per beat | Medium | Tapping the tempo of the 19 songs on *The Death of Slim Shady*, which AcousticBrainz lacks |
 
 ### Nice extras
 
@@ -129,7 +133,7 @@ These measure change over time, so the beliefs have to be locked first.
 | 13 | **Eminem among 36,545 songs** (new) | The summer's atlas again, from lyrics only, with all his songs in it. Who sits next to him? | Medium | One Colab run |
 | 14 | **Sliders** (new) | Slide his songs from joking to serious, or from gentle to violent | Small | A better model than the old ones |
 | 15 | **See and hear his flow** | His rhythm on a grid, for the seven transcribed songs and the three timed MIDI files | Medium | |
-| 16 | **The rhyme map** (new) | Which words he rhymes with which. Of 1,154 exact rhymes at line ends, 89% turn up in only one song | Medium | The rhyme finder from phase 5 |
+| 16 | **The rhyme map** (new) | Which words he rhymes with which. Of 1,154 exact rhymes at line ends, 89% turn up in only one song | Medium | The rhyme finder from phase 7 |
 
 ### Worth it, but hard
 
@@ -210,9 +214,8 @@ averages over 17 of the benchmark's English tasks:
 | Source | Used for | Songs of his |
 |---|---|---|
 | Wikipedia's "Songs about…" categories | Checking topics | 58 that share a subject |
-| [Billboard Hot 100 file][charts] | Hits against album cuts | About 115 |
-| [ListenBrainz][plays] | Play counts, without a key | 434 of 442 |
-| [AcousticBrainz][acoustic] | Tempo. It was right for the six songs an expert had timed, once doubled values were halved. Its makers [closed it over quality][closing] | 380 of 442 |
+| [ListenBrainz][plays] | Play counts. A song has several recordings, and their plays have to be added up. It asks for a free key now, so we saved the counts | 428 of 442 with at least 100 plays |
+| [AcousticBrainz][acoustic] | Tempo. It was right for the six songs an expert had timed, once doubled values were halved. Its makers [closed it over quality][closing], and the site was down on 2026-12-30, so we saved the numbers | 380 of 442 |
 | [MCFlow][mcflow] | Flow, written down by an expert | 7 |
 | [The summer's MIDI dataset][midi] | Beats and some word timing | About 65 |
 
@@ -220,6 +223,7 @@ averages over 17 of the benchmark's English tasks:
 
 - [ReccoBeats][recco] has tempo and mood for his newest songs, but part of it comes from Spotify.
 - [DALI][dali], a karaoke dataset, has three of his songs and is only available on request.
+- The [Billboard Hot 100 file][charts] has the same peaks as Wikipedia, which we use already.
 - ListenBrainz also lists songs that people play together. For *Mockingbird* and *Rap God*, those
   were mostly big hits by other artists.
 

@@ -1,0 +1,43 @@
+# Published counts of his fastest verses, to check ours.
+
+[[records]]
+song = "the-marshall-mathers-lp-2/rap-god"
+seconds = 15
+unit = "words"
+count = 97
+source = "https://www.guinnessworldrecords.com/world-records/648150-fastest-rap-in-a-hit-single"
+
+[[records]]
+song = "the-marshall-mathers-lp-2/rap-god"
+seconds = 16.45
+unit = "syllables"
+count = 157
+source = "https://en.wikipedia.org/wiki/Rap_God"
+
+[[records]]
+song = "nicki-minaj/majesty"
+seconds = 12
+unit = "words"
+count = 78
+source = "https://www.guinnessworldrecords.com/world-records/648150-fastest-rap-in-a-hit-single"
+
+[[records]]
+song = "nicki-minaj/majesty"
+seconds = 12
+unit = "syllables"
+count = 123
+source = "https://en.wikipedia.org/wiki/Majesty_(song)"
+
+[[records]]
+song = "music-to-be-murdered-by/godzilla"
+seconds = 30
+unit = "words"
+count = 225
+source = "https://www.guinnessworldrecords.com/world-records/648150-fastest-rap-in-a-hit-single"
+
+[[records]]
+song = "music-to-be-murdered-by/godzilla"
+seconds = 31
+unit = "words"
+count = 224
+source = "https://en.wikipedia.org/wiki/Godzilla_(Eminem_song)"

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Eminem quotes himself</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --back: #ffffff;
+        --text: #191919;
+        --soft: #666666;
+        --edge: #d6d6d6;
+        --dot: #8c8c8c;
+        --newer: #257de0;
+        --older: #f47230;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --back: #191919;
+          --text: #efefef;
+          --soft: #9c9c9c;
+          --edge: #3a3a3a;
+          --dot: #808080;
+          --newer: #338ced;
+          --older: #e76624;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --back: #191919;
+        --text: #efefef;
+        --soft: #9c9c9c;
+        --edge: #3a3a3a;
+        --dot: #808080;
+        --newer: #338ced;
+        --older: #e76624;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 1rem;
+        background: var(--back);
+        color: var(--text);
+        font: 0.9rem/1.5 system-ui, sans-serif;
+      }
+      p {
+        margin: 0.75rem 0;
+      }
+      select {
+        max-width: 18rem;
+        border: 1px solid var(--edge);
+        border-radius: 0.4rem;
+        padding: 0.3rem 0.7rem;
+        background: var(--back);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--newer);
+        outline-offset: 2px;
+      }
+      label {
+        color: var(--soft);
+      }
+      #web {
+        display: block;
+        width: 100%;
+        font-size: 12px;
+      }
+      #web text {
+        fill: var(--soft);
+        text-anchor: middle;
+      }
+      #web .name {
+        fill: var(--text);
+        font-weight: 600;
+        stroke: var(--back);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+        paint-order: stroke;
+        pointer-events: none;
+      }
+      .arc {
+        fill: none;
+        stroke: var(--dot);
+        opacity: 0.25;
+      }
+      .arc.back {
+        stroke: var(--older);
+        stroke-width: 2px;
+        opacity: 1;
+      }
+      .arc.ahead {
+        stroke: var(--newer);
+        stroke-width: 2px;
+        opacity: 1;
+      }
+      .dot {
+        fill: var(--dot);
+      }
+      .dot.chosen {
+        fill: var(--text);
+      }
+      .hit {
+        fill: transparent;
+        cursor: pointer;
+      }
+      .year {
+        stroke: var(--edge);
+      }
+      .lists {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+        gap: 1rem 2rem;
+      }
+      h2 {
+        margin: 0;
+        font-size: inherit;
+      }
+      h2.back {
+        color: var(--older);
+      }
+      h2.ahead {
+        color: var(--newer);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        margin-top: 0.5rem;
+      }
+      li button {
+        border: 0;
+        padding: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      li button:hover {
+        text-decoration: underline;
+      }
+      li span {
+        color: var(--soft);
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <label>Song <select id="song"></select></label>
+    <svg id="web" role="img"></svg>
+    <div class="lists" aria-live="polite">
+      <section>
+        <h2 class="back">Points back to</h2>
+        <ul id="back"></ul>
+      </section>
+      <section>
+        <h2 class="ahead">Comes back in</h2>
+        <ul id="ahead"></ul>
+      </section>
+    </div>
+    <script type="application/json" id="data">
+      __DATA__
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const { songs, links } = JSON.parse($("data").textContent);
+      const web = $("web");
+      const usual = Math.max(
+        songs.findIndex((song) => song.title === "Stan"),
+        0,
+      );
+      let current;
+
+      // The address keeps the song, as in quotes.html#song=Rap+God.
+      function readAddress() {
+        const title = new URLSearchParams(location.hash.slice(1)).get("song");
+        const found = songs.findIndex((song) => song.title === title);
+        current = found < 0 ? usual : found;
+        draw();
+      }
+
+      function choose(song) {
+        current = song;
+        history.replaceState(null, "", `#${new URLSearchParams({ song: songs[song].title })}`);
+        draw();
+      }
+
+      function add(parent, tag, props = {}, text = "") {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [key, value] of Object.entries(props)) node.setAttribute(key, value);
+        node.textContent = text;
+        parent.append(node);
+        return node;
+      }
+
+      function draw() {
+        const width = web.clientWidth;
+        const x = (song) => 10 + ((song + 0.5) / songs.length) * (width - 20);
+        const height = Math.round(Math.max(Math.min(width * 0.5, 420), 220));
+        const ground = height - 26;
+        web.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        web.setAttribute("height", height);
+        web.setAttribute(
+          "aria-label",
+          `${songs.length} songs in order of release, with ${links.length} arcs to older songs.`,
+        );
+        web.replaceChildren();
+
+        const arcs = add(web, "g");
+        const isLit = ({ newer, older }) => newer === current || older === current;
+        for (const link of [...links].sort((a, b) => isLit(a) - isLit(b))) {
+          const [from, to] = [x(link.older), x(link.newer)];
+          const wide = (to - from) / 2;
+          const high = (wide / (width / 2)) * (ground - 20);
+          const kind = link.newer === current ? "back" : link.older === current ? "ahead" : "";
+          const path = `M ${from} ${ground} A ${wide} ${high} 0 0 1 ${to} ${ground}`;
+          add(arcs, "path", { class: `arc ${kind}`, d: path });
+        }
+
+        let last = -99;
+        songs.forEach((song, i) => {
+          if (song.year === songs[i - 1]?.year) return;
+          if (i) add(web, "line", { class: "year", x1: x(i - 0.5), x2: x(i - 0.5), y1: ground, y2: ground + 6 });
+          const end = songs.findLastIndex((other) => other.year === song.year);
+          const middle = (x(i) + x(end)) / 2;
+          if (middle - last < 34) return;
+          add(web, "text", { x: middle, y: height - 6 }, song.year);
+          last = middle;
+        });
+
+        const names = add(web, "g");
+        songs.forEach((song, i) => {
+          const chosen = i === current;
+          add(web, "circle", { class: `dot ${chosen ? "chosen" : ""}`, cx: x(i), cy: ground, r: chosen ? 5 : 2 });
+          const step = (width - 20) / songs.length;
+          const box = { x: x(i) - step / 2, y: ground - 14, width: step, height: 34 };
+          const hit = add(web, "rect", { class: "hit", ...box });
+          let hint;
+          hit.onclick = () => choose(i);
+          hit.onmouseenter = () => (hint = write(names, i, ground - 18));
+          hit.onmouseleave = () => hint.remove();
+        });
+        write(names, current, ground - 18);
+        web.append(names);
+        drawLists();
+
+        function write(parent, song, y) {
+          const { title, year } = songs[song];
+          const text = add(parent, "text", { class: "name", x: x(song), y }, `${title} (${year})`);
+          const { x: left, width: size } = text.getBBox();
+          text.setAttribute("x", x(song) + Math.max(-left, 0) - Math.max(left + size - width, 0));
+          return text;
+        }
+      }
+
+      function drawLists() {
+        $("song").value = current;
+        for (const [id, here, there, place] of [
+          ["back", "newer", "older", 1],
+          ["ahead", "older", "newer", 0],
+        ]) {
+          const found = links.filter((link) => link[here] === current);
+          found.sort((a, b) => a[there] - b[there]);
+          $(id).replaceChildren(
+            ...found.map((link) => {
+              const item = document.createElement("li");
+              const button = document.createElement("button");
+              const { title, year } = songs[link[there]];
+              button.textContent = title;
+              button.onclick = () => choose(link[there]);
+              const facts = document.createElement("span");
+              facts.textContent = ` ${year}${hear(link.at[place])}`;
+              const why = document.createElement("div");
+              why.textContent = link.why ?? "";
+              item.append(button, facts, why);
+              return item;
+            }),
+          );
+          $(id).parentElement.hidden = !found.length;
+        }
+      }
+
+      function hear(at) {
+        return at === null ? "" : `, at ${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;
+      }
+
+      songs
+        .map((song, i) => [song.title, i])
+        .sort(([a], [b]) => a.localeCompare(b))
+        .forEach(([title, i]) => $("song").add(new Option(title, i)));
+      $("song").onchange = (event) => choose(+event.target.value);
+      addEventListener("hashchange", readAddress);
+      addEventListener("resize", draw);
+      readAddress();
+    </script>
+  </body>
+</html>

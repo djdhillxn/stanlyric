@@ -1,8 +1,9 @@
 # Stan: project plan
 
-Version 8, 2026-12-29. The code for phases 0 to 4 is done, and so is a lyric search for the
-portfolio. Next comes one Colab run, which answers the questions of phases 2 and 4 together. The
-voice is shelved, because it costs money. Its plan is in [VOICE.md](VOICE.md).
+Version 9, 2026-12-30. The code for phases 0 to 5 is done, and so is a lyric search for the
+portfolio. One Colab run answers the questions of phases 2 and 4 together. The details of phase 5
+are in [PHASE5.md](PHASE5.md). The voice is shelved, because it costs money. Its plan is in
+[VOICE.md](VOICE.md).
 
 Stan is a data-driven story of Eminem's lyrics from 1996 to 2026. It is built on a new
 Eminem-only dataset and tracks what he raps about, how he raps it, and who he raps with over
@@ -81,11 +82,12 @@ when one arrives.
 |---|---|---|---|
 | LRCLIB | Lyrics with a timestamp on each line, and on each word for some songs | Open API, no key | In use |
 | MusicBrainz | Track lists, first-release dates, credits, recording codes, links to official players | Open API, 1 request per second | In use |
-| Wikipedia | Confirms which songs count; guests, producers and writers MusicBrainz lacks; most life events; the subject of 58 songs; chart peaks later | Open API | In use |
+| Wikipedia | Confirms which songs count; guests, producers and writers MusicBrainz lacks; most life events; the subject of 58 songs; singles, chart peaks and US sales awards | Open API | In use |
 | CMU Pronouncing Dictionary | How words sound | Open data | In use |
 | Labeling by hand | Who raps which verse, what 100 verses are about, fan beliefs | A few hours | Pages ready, labels next |
-| Genius official API | Samples, page views, fan and artist annotations | Free token | Phase 6, needs the token |
-| ListenBrainz | Play counts | Open API, no key | Phase 6 |
+| ListenBrainz | Play counts | Public domain. It asks for a free key now, so the counts of 2026-12-30 are saved | In use |
+| AcousticBrainz | Tempo of 380 songs | Public domain. It closed in 2022, so the numbers are saved | In use |
+| Genius official API | Samples, page views, fan and artist annotations | Free token | Phase 8, needs the token |
 
 Not used:
 
@@ -123,11 +125,13 @@ Not used:
 
 ### Limits to keep in mind
 
-- **Speed from line timing runs about 3% low,** which is good enough for trends but not for
-  record claims. *Godzilla* comes out at 7.25 words per second over its fastest 30 seconds, against
-  the 7.5 that Guinness published, and *Rap God* at 6.25 over 15 seconds, against 6.46.
+- **Speed from line timing is within 4% of published records,** over or under. That is good enough
+  to compare songs, but not to claim a record. *Godzilla* comes out at 7.2 words per second over its
+  fastest 30 seconds, against the 7.5 that Guinness published, and *Rap God* at 6.5 over 15 seconds,
+  against 6.46.
 - **Word timing covers 164 songs, and it is too rough for rhythm:** 10.6% of the gaps between
-  words are under 60 milliseconds, which nobody can rap.
+  words are under 60 milliseconds, which nobody can rap. Over a whole song the errors even out, so
+  it does help to find the tempo.
 - **245 of the 429 songs with lyrics have only one full wording online,** so nothing can confirm
   it. Where there is a second one, about 5% of the words really differ. Only audio can settle
   that.
@@ -177,10 +181,12 @@ Sizes are guesses, in working sessions.
 | 2 | **Structure** | Every song is split into sections, and 98% of lines name the right performers | 2 | Code done. Next: the three steps below |
 | 3 | **Solid ground** | Every word has its sounds, skits and song facts are in, and hand work survives small fixes | 1–2 | Done 2026-12-27 |
 | 4 | **What the songs are about** | Every verse has a plain sentence, we know which way of finding topics works best, and the map, the pairs and the search by meaning are ready | 2–3 | Code done 2026-12-29. Next: the steps below |
-| 5 | **How he builds a verse** | Rhyme, speed, vocabulary and swearing are measured, and checked against earlier studies | 2 | Needs phase 2 and the locked beliefs |
-| 6 | **Themes over time, people and personas** | His themes from 1996 to 2026, his personas and the people in his life; first scorecard | 2–3 | Needs phases 2 and 4 and the locked beliefs |
-| 7 | **The verdict** | The clues are put together, and the scorecard is complete | 1–2 | |
-| 8 | **The site** | Live in the portfolio | 3–5 | |
+| 5 | **[Quotes, speed, the crowd and a game](PHASE5.md)** | Each of the four has passed its checks and has its picture | 5–6 | Code done 2026-12-30. Next: [what is left](PHASE5.md#what-is-left) |
+| 6 | **His themes over time** | The river of themes, the cast and the songs that changed him are drawn; first scorecard | 2–3 | Needs phases 2 and 4 and the locked beliefs |
+| 7 | **How he builds a verse** | Rhyme, vocabulary and swearing are measured, and checked against earlier studies | 2 | Needs phase 2 and the locked beliefs |
+| 8 | **Personas and collaborations** | Slim, Marshall or Eminem for every verse, and who he makes music with | 2 | Needs phase 6 |
+| 9 | **The verdict** | The clues are put together, and the scorecard is complete | 1–2 | |
+| 10 | **The site** | Live in the portfolio | 3–5 | |
 
 - **From phase 4 on, every phase ends with a rough version of its main picture.** That way we
   judge the storytelling as we go.
@@ -247,52 +253,73 @@ The Colab run brings the real ones.
 | Both, scores added up | 25% / 46% | 79% / 90% |
 | Both, rankings merged | 27% / 48% | 17% / 39% |
 
-### Phase 5: how he builds a verse
+### Phase 5: quotes, speed, the crowd and a game
 
-- **Rhyme:** first reproduce DopeLearning's measure, then build one that works by sound and
-  catches near-rhymes and multi-syllable rhymes.
-- **Speed:** words and syllables per second, and the fastest 15 and 30 seconds of each song.
-- **Vocabulary:** a count comparable to The Pudding's, plus new words per album.
-- **Swearing:** Werner's figures, using the study's own word list.
-- **Smaller signals:** lines that quote his older songs, "I" against "you", how often he names
-  himself, and how much of each song is hook.
-- *Main picture:* a verse you can see and play.
+These are ideas 11, 12, 7 and 6 from [IDEAS.md](IDEAS.md). The code is done, and rehearsed with
+invented answers. [PHASE5.md](PHASE5.md) says how each part works, what the checks show, and what is
+left.
 
-### Phase 6: themes over time, people and personas
+| Part | How it works |
+|---|---|
+| **He quotes himself** | Every two songs are lined up the way biologists line up genes. That finds 9 of 14 callbacks that fans have written about. Up to one quote in five is luck, so a fan checks them |
+| **Speed and beat** | The fastest 15 and 30 seconds of every song, and how many syllables he fits into a beat. The tempo comes from AcousticBrainz, or from the times of the lines alone |
+| **What the crowd picked** | Plays from ListenBrainz, compared inside each album. Which songs would the crowd have made singles, and what makes one last? |
+| **Odd one out** | A game with four of our sentences, one from another topic. It tests the topics, and later it is a mini-game on the site |
 
-This builds on the descriptions and topics of phase 4.
+They describe single songs, so most of it works before the models have answered. Results for the
+first two stay hidden until the beliefs are locked, because they give away beliefs 15 and 18.
+
+### Phase 6: his themes over time
+
+These are ideas 8, 9 and 10. All three use one table: how much of each song goes to each theme, in
+order of release. It gets its own detailed plan once the answers are in.
 
 - **A list of themes:** if it isn't there yet, the models draft 20–30 themes from what they said
   about each verse, and we edit them by hand. Then both models label every verse, giving the line
   that supports each label. The verses labeled by hand show how accurate that is.
-- **Theme curves** with confidence intervals, set against the events in his life.
+- **The river of themes:** a curve for each theme, with confidence intervals, set against the events
+  in his life.
 - **Turning points** detected automatically, so the data proposes its own eras to compare with
   the critics' eras.
-- **Album fingerprints** that group albums by theme and style.
-- **"What changed?" in plain English.** Following Zhong et al. (2024), an LLM proposes
-  differences between eras in words, and each one is tested statistically.
-- **Personas:** Slim, Marshall or Eminem for every verse, with the line that gives it away.
-- **People:** a timeline of everyone he raps about, such as Kim, Hailie, Debbie, Proof, Dre, MGK,
+- **The cast:** a timeline of everyone he raps about, such as Kim, Hailie, Debbie, Proof, Dre, MGK,
   Mariah Carey and Benzino.
+- **Songs that changed him:** which songs were new against everything before them, and stuck.
+- *Main pictures:* the river of themes and the cast.
+
+### Phase 7: how he builds a verse
+
+- **Rhyme:** first reproduce DopeLearning's measure, then build one that works by sound and
+  catches near-rhymes and multi-syllable rhymes.
+- **Vocabulary:** a count comparable to The Pudding's, plus new words per album.
+- **Swearing:** Werner's figures, using the study's own word list.
+- **Smaller signals:** "I" against "you", how often he names himself, and how much of each song is
+  hook.
+- *Main picture:* a verse you can see and play.
+
+### Phase 8: personas and collaborations
+
+- **Personas:** Slim, Marshall or Eminem for every verse, with the line that gives it away.
 - **Collaborations:** networks of guests, producers, writers and hook singers over time. Guests on
   the same track are the control group, both for a "same-track showdown" and to see whether he
   raps differently as a guest.
-- **Popularity:** play counts, page views and chart peaks, compared with themes and craft. These
-  are correlations only, because singles get promoted.
+- **Album fingerprints** that group albums by theme and style.
+- **"What changed?" in plain English.** Following Zhong et al. (2024), an LLM proposes
+  differences between eras in words, and each one is tested statistically.
+- **What fans look up:** page views and annotations from Genius, next to the plays of phase 5.
 - **Summaries:** on Colab, the main model writes a short summary of every song, album and era.
   These help us make sense of it all and give the site raw material.
-- *Main pictures:* the river of themes and the people timeline.
 
-### Phase 7: the verdict
+### Phase 9: the verdict
 
 Can a model tell the three apart from words alone, from flow alone, and do those agree? Which year
 does it give the 2024 Slim verses? Which of his selves do listeners play most? Then the fan
 scorecard. *Main picture:* the line-up.
 
-### Phase 8: the site
+### Phase 10: the site
 
 One chapter per clue, in the GitHub Pages portfolio, where it replaces the StanLyric page. The
-music comes from official players, and the story is written by hand.
+music comes from official players, and the story is written by hand. It stays short: at most one
+picture and one card for each idea, and about eight sections in all.
 
 - **Stan Wrapped:** a card per album, plus "pick your 5 favorite songs" for a shareable personal
   card (persona mix, era, top theme, speed and rhyme percentiles).
@@ -343,7 +370,7 @@ the rest. [`run_models.ipynb`](../notebooks/run_models.ipynb) runs one after the
 
 ## 6. Checks
 
-- [x] Speed against Guinness: about 3% low
+- [x] Speed against published records: within 4%
 - [x] Syllables against an expert's transcription of seven songs: the same in 99.4% of words
 - [x] Lyric search: three to five words of a song bring it up first 83% of the time, and longer
   pieces 99% of the time
@@ -356,6 +383,10 @@ the rest. [`run_models.ipynb`](../notebooks/run_models.ipynb) runs one after the
 - [ ] Topics: the same across reruns, and like the themes that a fan gives the verses
 - [ ] Pairs: ring true more often than random ones
 - [ ] Search by meaning: finds more than words alone, and remembered lines still come first
+- [ ] Quotes: nine of 14 known callbacks found, and half of the strongest links ring true
+- [x] Tempo: from the lyrics alone, the same as AcousticBrainz in 79% of songs
+- [x] Plays: agree with chart peaks and US sales awards inside each album
+- [ ] Odd one out: a fan finds it in at least two rounds of three
 - [ ] Confidence intervals on every trend
 
 ## 7. Left out on purpose
@@ -374,17 +405,22 @@ Settled:
 4. **Audio:** [shelved](VOICE.md) on 2026-12-29. Nothing in this project may cost money.
 5. **Website stack:** SvelteKit.
 6. **Archive:** everything in `archive/` stays local, with an ignore rule.
-7. **Portfolio page:** a lyric search for now. The Stan site replaces it in phase 8.
+7. **Portfolio page:** a lyric search for now. The Stan site replaces it in phase 10.
 8. **Fan beliefs:** start from a drafted list and edit it before seeing any results.
-9. **What comes next:** ideas 1 to 4, then 5, picked on 2026-12-29.
+9. **What comes next:** ideas 1 to 4, then 5, picked on 2026-12-29. Ideas 6 to 12 follow in two
+   rounds: 11, 12, 7 and 6 in phase 5, then 8, 9 and 10 in phase 6.
 10. **Vectors:** from Qwen3-Embedding 8B, on Colab.
 11. **The map stays simple.** Anything extra is an option.
+12. **We build the options, but the site shows only the best:** at most one picture and one card for
+    each idea.
 
 Still open:
 
 - Is "Who is the real Slim Shady?" still the right thread, now that the voice is shelved?
 - Should the two Benzino disses, *Nail in the Coffin* and *The Sauce*, count as official?
-- The Genius token is free and can wait until phase 6.
+- The Genius token is free and can wait until phase 8.
+- Belief 18 counts quotes per song. Should it count them per 100 older songs instead? A late song
+  has far more to quote.
 
 ## 9. The repo
 
@@ -400,11 +436,12 @@ Still to do:
 
 ```text
 stan/
-|-- src/stan/     # sources, corpus, sections (who raps what), meaning, and ir (the lyric search)
+|-- src/stan/     # sources, corpus, sections (who raps what), meaning, quotes, speed, crowd,
+|                 # and ir (the lyric search)
 |-- notebooks/    # 01_corpus_audit, and run_models for Colab
 |-- labels/       # labels made by hand: line numbers, names and themes, no lyrics
 |-- site/         # SvelteKit app, to come
-|-- docs/         # PLAN.md, IDEAS.md, VOICE.md, fan_priors.md, data_card.md
+|-- docs/         # PLAN.md, PHASE5.md, IDEAS.md, VOICE.md, fan_priors.md, data_card.md
 |-- tests/
 |-- data/         # local only
 `-- archive/      # local only: old StanLyric files

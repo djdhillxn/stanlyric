@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Odd one out</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --back: #ffffff;
+        --card: #f4f4f4;
+        --text: #191919;
+        --soft: #666666;
+        --edge: #d6d6d6;
+        --right: #257de0;
+        --wrong: #f47230;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --back: #191919;
+          --card: #242424;
+          --text: #efefef;
+          --soft: #9c9c9c;
+          --edge: #444444;
+          --right: #338ced;
+          --wrong: #e76624;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --back: #191919;
+        --card: #242424;
+        --text: #efefef;
+        --soft: #9c9c9c;
+        --edge: #444444;
+        --right: #338ced;
+        --wrong: #e76624;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 48rem;
+        margin: 0 auto;
+        padding: 1rem;
+        background: var(--back);
+        color: var(--text);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      h1 {
+        margin: 1rem 0 0.5rem;
+        font-size: 1.3rem;
+        line-height: 1.3;
+      }
+      p {
+        margin: 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      #score {
+        margin-left: auto;
+        color: var(--soft);
+      }
+      button {
+        border: 1px solid var(--edge);
+        border-radius: 0.4rem;
+        padding: 0.3rem 0.7rem;
+        background: var(--back);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--soft);
+      }
+      button[aria-pressed="true"],
+      #next {
+        border-color: var(--text);
+        background: var(--text);
+        color: var(--back);
+      }
+      :focus-visible {
+        outline: 2px solid var(--right);
+        outline-offset: 2px;
+      }
+      #cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+        gap: 0.75rem;
+        margin: 1rem 0;
+      }
+      #cards button {
+        min-height: 4rem;
+        padding: 0.8rem 1rem;
+        background: var(--card);
+        text-align: left;
+      }
+      #cards button:disabled {
+        cursor: default;
+      }
+      #cards button:disabled:not(.right, .wrong) {
+        opacity: 0.6;
+      }
+      #cards .right,
+      #cards .wrong {
+        border: 2px solid var(--right);
+      }
+      #cards .wrong {
+        border-color: var(--wrong);
+      }
+      #cards strong {
+        display: block;
+      }
+      #cards .right strong {
+        color: var(--right);
+      }
+      #cards .wrong strong {
+        color: var(--wrong);
+      }
+      #answer {
+        min-height: 3rem;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <div class="row" id="games">
+        <button value="odd">Odd one out</button>
+        <button value="song">Which song is this?</button>
+      </div>
+      <p id="score"></p>
+    </div>
+    <h1 id="question"></h1>
+    <p id="about"></p>
+    <div id="cards"></div>
+    <p id="answer" role="status"></p>
+    <button id="next" hidden>Next</button>
+    <script type="application/json" id="data">
+      __DATA__
+    </script>
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      // On the site the rounds are in the page. On the fan's computer, the page fetches them and
+      // sends back every answer.
+      const inside = $("data").textContent.trim();
+      const live = inside === "__" + "DATA__";
+      const rounds = live ? await (await fetch("data")).json() : JSON.parse(inside);
+      let game;
+      let round;
+
+      function open(next) {
+        game = next;
+        round = showScore().find((round) => typeof round.saved !== "boolean");
+        for (const button of $("games").children) {
+          button.setAttribute("aria-pressed", button.value === game);
+        }
+        $("next").hidden = true;
+        $("answer").textContent = "";
+        $("about").textContent = round && game === "song" ? round.clue : "";
+        $("question").textContent = !round
+          ? "That was the last one."
+          : game === "odd"
+            ? "Three of these verses are about the same kind of thing. Which one isn't?"
+            : "Which song is this?";
+        $("cards").replaceChildren(
+          ...(round?.cards ?? []).map((text, n) => {
+            const card = document.createElement("button");
+            card.textContent = text;
+            card.onclick = () => choose(n);
+            return card;
+          }),
+        );
+      }
+
+      // Returns the rounds of this game.
+      function showScore() {
+        const all = rounds.filter((round) => round.game === game);
+        const done = all.filter((round) => typeof round.saved === "boolean");
+        const right = done.filter((round) => round.saved).length;
+        $("score").textContent = `${right} of ${done.length} right, ${all.length - done.length} to go`;
+        return all;
+      }
+
+      async function choose(n) {
+        const right = n === round.right;
+        if (live) {
+          const headers = { "Content-Type": "application/json" };
+          const body = JSON.stringify({ id: round.id, right });
+          const reply = await fetch("save", { method: "POST", headers, body }).catch(() => null);
+          if (!reply?.ok) {
+            $("answer").textContent = "Not saved. Is the command still running in the terminal?";
+            return;
+          }
+        }
+        round.saved = right;
+        showScore();
+        const cards = [...$("cards").children];
+        for (const card of cards) card.disabled = true;
+        mark(cards[round.right], "right", game === "odd" ? "The odd one" : "This one");
+        if (!right) mark(cards[n], "wrong", "Your choice");
+        const praise = right ? "Right." : "Not this time.";
+        $("answer").textContent = game === "odd" ? `${praise} The others: ${round.clue}.` : praise;
+        $("next").hidden = false;
+        $("next").focus();
+      }
+
+      function mark(card, name, text) {
+        card.classList.add(name);
+        card.prepend(Object.assign(document.createElement("strong"), { textContent: text }));
+      }
+
+      for (const button of $("games").children) button.onclick = () => open(button.value);
+      $("next").onclick = () => open(game);
+      open("odd");
+    </script>
+  </body>
+</html>

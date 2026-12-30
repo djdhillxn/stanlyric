@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Eminem's songs</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --back: #ffffff;
+        --text: #191919;
+        --soft: #666666;
+        --edge: #d6d6d6;
+        --dot: #8c8c8c;
+        --lit: #257de0;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --back: #191919;
+          --text: #efefef;
+          --soft: #9c9c9c;
+          --edge: #3a3a3a;
+          --dot: #808080;
+          --lit: #338ced;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --back: #191919;
+        --text: #efefef;
+        --soft: #9c9c9c;
+        --edge: #3a3a3a;
+        --dot: #808080;
+        --lit: #338ced;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 1rem;
+        background: var(--back);
+        color: var(--text);
+        font: 0.9rem/1.5 system-ui, sans-serif;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+      }
+      p {
+        margin: 0.75rem 0;
+      }
+      button,
+      select {
+        border: 1px solid var(--edge);
+        border-radius: 0.4rem;
+        padding: 0.3rem 0.7rem;
+        background: var(--back);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      select {
+        max-width: 14rem;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--soft);
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--text);
+        background: var(--text);
+        color: var(--back);
+      }
+      :focus-visible {
+        outline: 2px solid var(--lit);
+        outline-offset: 2px;
+      }
+      label,
+      summary,
+      .key {
+        color: var(--soft);
+      }
+      label,
+      summary {
+        cursor: pointer;
+      }
+      .key {
+        font-size: 0.8rem;
+      }
+      .key span {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .key svg {
+        width: 1rem;
+        height: 1rem;
+      }
+      #picture {
+        display: block;
+        width: 100%;
+        font-size: 12px;
+      }
+      #picture text {
+        fill: var(--soft);
+        stroke: var(--back);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+        paint-order: stroke;
+      }
+      #picture .name {
+        fill: var(--text);
+        pointer-events: none;
+      }
+      #picture .chosen {
+        font-weight: 600;
+      }
+      .grid,
+      .curve {
+        fill: none;
+        stroke: var(--edge);
+      }
+      .curve {
+        stroke-dasharray: 3 3;
+      }
+      .dot {
+        fill: var(--dot);
+        opacity: 0.75;
+      }
+      .dot.lit {
+        fill: var(--lit);
+        opacity: 1;
+      }
+      .dot.ring {
+        stroke: var(--text);
+        stroke-width: 2px;
+        opacity: 1;
+      }
+      .hit {
+        fill: transparent;
+        cursor: pointer;
+      }
+      #note {
+        position: sticky;
+        bottom: 0;
+        margin: 0;
+        padding: 0.5rem 0;
+        background: var(--back);
+      }
+      td {
+        padding: 0.1rem 1rem 0.1rem 0;
+        text-align: left;
+        vertical-align: top;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="row">
+      <div class="row" id="views"></div>
+      <label>Find a song <select id="song"></select></label>
+    </div>
+    <p id="about"></p>
+    <div class="row key" id="key"></div>
+    <svg id="picture" role="img"></svg>
+    <p id="note" role="status"></p>
+    <details>
+      <summary>All songs as a list</summary>
+      <table>
+        <tbody id="list"></tbody>
+      </table>
+    </details>
+    <script type="application/json" id="data">
+      __DATA__
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const views = JSON.parse($("data").textContent);
+      const picture = $("picture");
+
+      // The address keeps what is chosen, as in crowd.html#song=Superman, so that a link or another
+      // page can open the picture in any way.
+      let state;
+
+      function readAddress() {
+        state = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+        draw();
+      }
+
+      function change(name, value) {
+        state[name] = value;
+        const chosen = Object.entries(state).filter(([, value]) => value);
+        history.replaceState(null, "", `#${new URLSearchParams(chosen)}`);
+        draw();
+      }
+
+      function add(parent, tag, props = {}, text = "") {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [key, value] of Object.entries(props)) node.setAttribute(key, value);
+        node.textContent = text;
+        parent.append(node);
+        return node;
+      }
+
+      function draw() {
+        const view = views.find((view) => view.name === state.view) ?? views[0];
+        const width = picture.clientWidth;
+        const rows = view.y.names;
+        const left = rows ? 18 : 34;
+        const right = width - 24;
+        const height = rows ? 46 * rows.length + 50 : Math.round(width < 500 ? width : width * 0.62);
+        const scale = (axis, from, to) => (value) =>
+          from + ((value - axis.low) / (axis.high - axis.low)) * (to - from);
+        const x = scale(view.x, left, right);
+        const y = rows ? (value) => 30 + 46 * value : scale(view.y, height - 40, 28);
+        picture.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        picture.setAttribute("height", height);
+        picture.setAttribute("aria-label", view.about);
+        picture.replaceChildren();
+
+        const ticks = ({ ticks = [], low, high }) => ticks.filter(([at]) => at >= low && at <= high);
+        for (const [value, text] of ticks(view.x)) {
+          const at = x(value);
+          add(picture, "line", { class: "grid", x1: at, x2: at, y1: rows ? 8 : 28, y2: height - 36 });
+          add(picture, "text", { x: at, y: height - 22, "text-anchor": "middle" }, text);
+        }
+        add(picture, "text", { x: right, y: height - 4, "text-anchor": "end" }, view.x.label);
+        for (const [value, text] of ticks(view.y)) {
+          add(picture, "line", { class: "grid", x1: left, x2: right, y1: y(value), y2: y(value) });
+          add(picture, "text", { x: left - 6, y: y(value) + 4, "text-anchor": "end" }, text);
+        }
+        const taken = view.dots.map((dot) => around(x(dot.x), y(dot.y), 4)); // by dots and texts
+        for (const curve of view.curves ?? []) {
+          const points = curve.points.map(([a, b]) => [x(a), y(b)]);
+          add(picture, "polyline", { class: "curve", points: points.join(" ") });
+          const [a, b] = points.at(-1);
+          const text = { x: a - 4, y: b - 4, "text-anchor": "end" };
+          taken.push(edges(add(picture, "text", text, curve.label)));
+        }
+
+        const dots = add(picture, "g");
+        const names = add(picture, "g");
+        for (const [i, dot] of view.dots.entries()) {
+          const place = { cx: x(dot.x), cy: y(dot.y) };
+          const r = dot.title === state.song ? 8 : 5;
+          add(dots, "circle", { class: `dot ${dot.marks ?? ""}`, r, ...place });
+          const hit = add(dots, "circle", { class: "hit", r: 11, ...place });
+          let hint;
+          hit.onclick = () => change("song", dot.title);
+          hit.onmouseenter = () => (hint = write(names, dot, place, []));
+          hit.onmouseleave = () => hint.remove();
+        }
+        for (const [n, name] of (rows ?? []).entries()) {
+          taken.push(edges(add(picture, "text", { x: 0, y: y(n) - 13 }, name)));
+        }
+        if (view.y.label) taken.push(edges(add(picture, "text", { x: 0, y: 10 }, view.y.label)));
+
+        const chosen = view.dots.find((dot) => dot.title === state.song);
+        for (const dot of [chosen, ...view.dots.filter((dot) => dot.named)]) {
+          if (!dot || (dot === chosen && names.childElementCount)) continue;
+          const text = write(names, dot, { cx: x(dot.x), cy: y(dot.y) }, taken);
+          if (dot === chosen) text.classList.add("chosen");
+          else if (covers(text, taken)) text.remove();
+          taken.push(edges(text));
+        }
+        drawWords(view, chosen);
+
+        // Write a title next to its dot, on the side where it covers the least.
+        function write(parent, dot, { cx, cy }, taken) {
+          const text = add(parent, "text", { class: "name" }, dot.title);
+          const spots = [
+            [cx + 9, cy + 4, "start"],
+            [cx - 9, cy + 4, "end"],
+            [cx, cy - 10, "middle"],
+            [cx, cy + 19, "middle"],
+          ];
+          const costs = spots.map((spot) => {
+            put(text, spot);
+            const [from, , to] = edges(text);
+            return covers(text, taken) + 99 * (from < 0 || to > width);
+          });
+          put(text, spots[costs.indexOf(Math.min(...costs))]);
+          return text;
+        }
+      }
+
+      function put(text, [x, y, anchor]) {
+        text.setAttribute("x", x);
+        text.setAttribute("y", y);
+        text.setAttribute("text-anchor", anchor);
+      }
+
+      function around(x, y, half) {
+        return [x - half, y - half, x + half, y + half];
+      }
+
+      function edges(text) {
+        const { x, y, width, height } = text.getBBox();
+        return [x, y, x + width, y + height];
+      }
+
+      // How many of these boxes a text covers.
+      function covers(text, boxes) {
+        const [left, top, right, bottom] = edges(text);
+        return boxes.filter((b) => b[0] < right && b[2] > left && b[1] < bottom && b[3] > top).length;
+      }
+
+      function drawWords(view, chosen) {
+        for (const button of $("views").children) {
+          button.setAttribute("aria-pressed", button.value === view.name);
+        }
+        $("about").textContent = view.about;
+        $("note").textContent = chosen ? `${chosen.title}: ${chosen.note}` : "";
+        $("key").replaceChildren(
+          ...(view.key ?? []).map(([marks, text]) => {
+            const entry = document.createElement("span");
+            const icon = add(entry, "svg", { viewBox: "0 0 16 16" });
+            add(icon, "circle", { class: `dot ${marks}`, cx: 8, cy: 8, r: 5 });
+            entry.append(text);
+            return entry;
+          }),
+        );
+        const titles = view.dots.map((dot) => dot.title).sort((a, b) => a.localeCompare(b));
+        $("song").replaceChildren(new Option("…", ""), ...titles.map((title) => new Option(title)));
+        $("song").value = chosen?.title ?? "";
+        $("list").replaceChildren(
+          ...view.dots.map((dot) => {
+            const row = document.createElement("tr");
+            for (const text of [dot.title, dot.note]) row.insertCell().textContent = text;
+            return row;
+          }),
+        );
+      }
+
+      for (const { name } of views.length > 1 ? views : []) {
+        const button = Object.assign(document.createElement("button"), { value: name });
+        button.textContent = name;
+        button.onclick = () => change("view", name);
+        $("views").append(button);
+      }
+      $("song").onchange = (event) => change("song", event.target.value);
+      addEventListener("hashchange", readAddress);
+      addEventListener("resize", draw);
+      readAddress();
+    </script>
+  </body>
+</html>

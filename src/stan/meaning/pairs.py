@@ -75,21 +75,27 @@ def add_answers(pairs, passages):
         for id, one, other in zip(ids, pairs["one"], pairs["other"], strict=True)
     ]
     save_job(JOB, questions)
+    found = pd.DataFrame(best_answers(JOB, questions, "shared"), columns=["shared", "close"])
+    return pairs.join(found).merge(load_labels(), how="left", on=["one", "other"])
 
+
+def best_answers(job, questions, sentence):
+    """An answer to each question about some songs, or an empty one if there is none yet.
+
+    It is from the most trusted model whose sentence doesn't quote those songs. The ID of a question
+    has the IDs of its songs, with " + " in between.
+    """
     current = {(asked["id"], asked["text_id"]) for asked in questions}
-    answers = load_answers(JOB).dropna(subset="answer")
+    answers = load_answers(job).dropna(subset="answer")
     answers = answers.sort_values("model", key=lambda names: names.map(MODELS.index), kind="stable")
     lyrics = load_lyrics()
     best = {}
     for given in answers.itertuples():
-        quoted = [
-            long_runs(given.answer["shared"]) & long_runs(lyrics[song])
-            for song in given.id.split(" + ")
-        ]
+        said = long_runs(given.answer[sentence])
+        quoted = [said & long_runs(lyrics.get(song, "")) for song in given.id.split(" + ")]
         if (given.id, given.text_id) in current and not any(quoted):
             best.setdefault(given.id, given.answer)
-    found = pd.DataFrame([best.get(id, {}) for id in ids], columns=["shared", "close"])
-    return pairs.join(found).merge(load_labels(), how="left", on=["one", "other"])
+    return [best.get(asked["id"], {}) for asked in questions]
 
 
 def _ask(id, one, other):

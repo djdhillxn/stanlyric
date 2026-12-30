@@ -10,6 +10,7 @@ import pytest
 from stan.corpus import songs
 from stan.corpus.__main__ import EVENTS
 from stan.sources.musicbrainz import EMINEM, recording_details
+from stan.sources.wikipedia import song_tables
 
 
 @pytest.mark.parametrize(
@@ -158,3 +159,23 @@ def test_every_event_has_a_date_a_kind_and_a_source():
         assert pd.notna(pd.to_datetime(event["date"]))
         assert event["kind"] in kinds
         assert event["source"].startswith("https://")
+
+
+def test_a_table_keeps_the_heading_it_is_under():
+    row = "<tr><td>{}</td><td>1<sup>[2]</sup></td></tr>"
+    table = "<table><tr><th>{}</th><th>Year</th></tr>" + row + "</table>"
+    markup = (
+        "<p>Before any heading</p>"
+        + '<h2 id="one">As lead artist</h2>'
+        + table.format("Title", "One")
+        + "<h2>Notes</h2><p>No tables</p>"
+        + "<h2>Other</h2>"
+        + table.format("Name", "Nobody")
+        + table.format("Title", "Two")
+    )
+    client = SimpleNamespace(get=lambda *args, **options: {"parse": {"text": markup}})
+    found = song_tables(client, "page")
+    assert found[["Title", "Year", "heading"]].to_numpy().tolist() == [
+        ["One", 1, "As lead artist"],
+        ["Two", 1, "Other"],
+    ]

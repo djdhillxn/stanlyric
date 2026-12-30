@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Does he quote himself?</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --back: #121212;
+        --card: #1c1c1c;
+        --edge: #3d3d3d;
+        --soft: #a3a3a3;
+        --text: #f2f2f2;
+        --lit: #ff8b3d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 1.5rem 1.5rem 4rem;
+        background: var(--back);
+        color: var(--text);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 1.4rem;
+        line-height: 1.2;
+      }
+      h2 {
+        font-size: 1rem;
+      }
+      #progress,
+      #message {
+        color: var(--soft);
+      }
+      #passages {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+        gap: 1rem;
+        margin: 1rem 0 1.5rem;
+      }
+      section {
+        padding: 0.8rem 1rem;
+        border-radius: 0.4rem;
+        background: var(--card);
+      }
+      section p {
+        color: var(--soft);
+      }
+      .part {
+        margin-top: 0.8rem;
+      }
+      mark {
+        background: none;
+        color: var(--lit);
+        font-weight: 600;
+      }
+      button {
+        border: 1px solid var(--edge);
+        border-radius: 0.4rem;
+        padding: 0.3rem 0.7rem;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--text);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--lit);
+        color: var(--lit);
+      }
+      :focus-visible {
+        outline: 2px solid var(--lit);
+        outline-offset: 1px;
+      }
+      #buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="progress"></p>
+    <h1 id="question"></h1>
+    <div id="passages"></div>
+    <div id="buttons">
+      <button value="known">1. Yes, I knew it</button>
+      <button value="new">2. Yes, and it's new to me</button>
+      <button value="no">3. No, it's a habit or luck</button>
+      <button id="skip">Skip</button>
+      <button id="back">Back</button>
+    </div>
+    <p id="message" role="status">The keys 1, 2 and 3 work too.</p>
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const links = await (await fetch("data")).json();
+      const answers = [...document.querySelectorAll("#buttons [value]")];
+      let link;
+
+      function el(tag, props, ...children) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children);
+        return node;
+      }
+
+      function open(next, message = "") {
+        link = next;
+        const [newer, older] = link.names;
+        const done = links.filter((other) => other.answer).length;
+        $("progress").textContent = `${done} of ${links.length} done`;
+        $("question").textContent = {
+          quote: `Does ${newer} quote ${older}?`,
+          title: `Does he mean his song ${older} here?`,
+          album: `Does he mean his album ${older} here?`,
+        }[link.kind];
+        $("passages").replaceChildren(
+          ...link.passages
+            .map((parts, n) => [link.names[n], parts])
+            .filter(([, parts]) => parts.length)
+            .map(([name, parts]) => el("section", {}, el("h2", {}, name), ...parts.map(drawPart))),
+        );
+        for (const button of answers) {
+          button.setAttribute("aria-pressed", button.value === link.answer);
+        }
+        $("back").disabled = link === links[0];
+        if (message) $("message").textContent = message;
+        scrollTo(0, 0);
+      }
+
+      function drawPart(lines) {
+        const drawn = lines.map((words) =>
+          el(
+            "p",
+            {},
+            ...words.flatMap(([text, shared]) => [shared ? el("mark", {}, text) : text, " "]),
+          ),
+        );
+        return el("div", { className: "part" }, ...drawn);
+      }
+
+      async function answer(value) {
+        const { newer, older, kind } = link;
+        const headers = { "Content-Type": "application/json" };
+        const body = JSON.stringify({ newer, older, kind, answer: value });
+        const reply = await fetch("save", { method: "POST", headers, body }).catch(() => null);
+        if (reply?.ok) {
+          link.answer = value;
+          goOn();
+        } else {
+          $("message").textContent = "Not saved. Is the command still running in the terminal?";
+        }
+      }
+
+      // Open the next link without an answer, or the next one if all have answers.
+      function goOn() {
+        const at = links.indexOf(link);
+        const later = [...links.slice(at + 1), ...links.slice(0, at + 1)];
+        const next = later.find((other) => !other.answer);
+        open(next ?? later[0], next ? "" : "All links are done. You can close this page.");
+      }
+
+      for (const button of answers) button.onclick = () => answer(button.value);
+      $("skip").onclick = goOn;
+      $("back").onclick = () => open(links[links.indexOf(link) - 1]);
+      onkeydown = (event) => {
+        const button = answers[event.key - 1];
+        if (button && !event.repeat && !event.metaKey && !event.ctrlKey) button.click();
+      };
+      open(links.find((other) => !other.answer) ?? links[0]);
+    </script>
+  </body>
+</html>

@@ -56,6 +56,12 @@ Open models answer both on Google Colab, in one run. No API key is needed.
    python -m stan.ir ask
    ```
 
+   The questions about quotes come from comparing every two songs, which takes about a minute:
+
+   ```bash
+   python -m stan.quotes build
+   ```
+
 2. Open [`run_models.ipynb`](notebooks/run_models.ipynb) in
    [Colab](https://colab.research.google.com) with **File > Upload notebook** and follow its
    steps. When it asks for files, give it everything in `data/jobs`.
@@ -113,7 +119,15 @@ those come the topics, a map of his songs, and pairs that say the same thing in 
    python -m stan.meaning score
    ```
 
-3. Go over 100 passages by hand. This opens a page in your browser. First you say what a passage is
+3. Play odd one out: which of four verses is about something else? It shows whether the topics mean
+   anything, so play before you study them. This opens a page in your browser, and the models get
+   the same rounds in `data/jobs/game.jsonl`:
+
+   ```bash
+   python -m stan.meaning game
+   ```
+
+4. Go over 100 passages by hand. This opens a page in your browser. First you say what a passage is
    about, then you mark what the models got wrong. After that, `score` shows how often they are
    right:
 
@@ -121,22 +135,22 @@ those come the topics, a map of his songs, and pairs that say the same thing in 
    python -m stan.meaning label
    ```
 
-4. Draw the map. It is a single file, `data/export/map.html`, that opens in any browser:
+5. Draw the map. It is a single file, `data/export/map.html`, that opens in any browser:
 
    ```bash
    python -m stan.meaning map
    ```
 
-5. Say which pairs of songs belong together. Half of them are random. Do this before the next step,
+6. Say which pairs of songs belong together. Half of them are random. Do this before the next step,
    which gives away the ones that aren't:
 
    ```bash
    python -m stan.meaning quiz
    ```
 
-6. List the pairs, and ask the models what the two songs share. The questions are in
-   `data/jobs/pairs.jsonl`. Run the notebook again with that file, copy the `stan` folder over once
-   more, and repeat this step:
+7. List the pairs, and ask the models what the two songs share. The questions are in
+   `data/jobs/pairs.jsonl`. Run the notebook again with that file and those on the game and the
+   quotes, copy the `stan` folder over once more, and repeat this step:
 
    ```bash
    python -m stan.meaning pairs
@@ -144,6 +158,64 @@ those come the topics, a map of his songs, and pairs that say the same thing in 
 
 Everything you say by hand is saved in `labels/`. Those files hold line numbers, names, themes and
 the models' sentences, but no lyrics, so they belong in Git.
+
+## Quotes, speed and the crowd
+
+Three more parts look at single songs: where he quotes himself, how fast he raps and on what beat,
+and which songs people play. The [plan](docs/PHASE5.md) says how they work.
+
+1. Compare every two songs, measure the speed and tempo of each, and put together the plays, singles
+   and awards. This works before the models have answered. Do the first two again once
+   `stan.sections build` has worked out who raps what, so that songs with guests count too:
+
+   ```bash
+   python -m stan.quotes build
+   ```
+
+   ```bash
+   python -m stan.speed build
+   ```
+
+   ```bash
+   python -m stan.crowd build
+   ```
+
+2. Test each of them. What the first two say about him stays hidden until the
+   [beliefs](docs/fan_priors.md) are locked:
+
+   ```bash
+   python -m stan.quotes score
+   ```
+
+   ```bash
+   python -m stan.speed score
+   ```
+
+   ```bash
+   python -m stan.crowd score
+   ```
+
+3. Once the beliefs are locked, go over the quotes. This opens a page with both passages side by
+   side, the strongest ones first. The first 60 are enough:
+
+   ```bash
+   python -m stan.quotes label
+   ```
+
+4. Draw the pictures. Each is a single file in `data/export` that opens in any browser. Only the
+   last one works before the beliefs are locked:
+
+   ```bash
+   python -m stan.quotes draw
+   ```
+
+   ```bash
+   python -m stan.speed draw
+   ```
+
+   ```bash
+   python -m stan.crowd draw
+   ```
 
 ## Search the lyrics
 
